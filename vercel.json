@@ -1,12 +1,24 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
       "source": "/blog",
       "destination": "/blog.html"
     },
     {
       "source": "/blog/:path*",
       "destination": "/blog.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/admin.html"
     }
   ]
 }
