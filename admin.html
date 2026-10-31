@@ -220,8 +220,29 @@
         </div>
 
         <div>
-          <label for="item-document-url" class="block text-xs font-mono text-muted mb-2">PDF URL (optional)</label>
-          <input id="item-document-url" type="url" placeholder="https://…" class="admin-input" />
+          <label class="block text-xs font-mono text-muted mb-2" for="item-document-file">PDF attachment (optional)</label>
+          <div id="item-document-dropzone" class="rounded-lg border border-dashed border-line bg-elevated/50 px-5 py-6 text-center transition-colors" tabindex="0" role="button" aria-label="Choose a PDF file or drop it here">
+            <input id="item-document-file" type="file" accept=".pdf,application/pdf" class="sr-only" aria-describedby="item-document-help item-document-status" />
+            <span class="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-lg border border-line bg-elevated text-accent-bright" aria-hidden="true">PDF</span>
+            <p class="text-sm text-ink">Drop a PDF here, or <button id="item-document-browse" type="button" class="font-semibold text-accent-bright hover:underline">Browse / Parcourir</button></p>
+            <p id="item-document-help" class="mt-1 text-xs text-muted">PDF files up to 50 MB. Your file uploads when you save the project.</p>
+          </div>
+          <div id="item-document-preview" class="mt-3 hidden items-center gap-3 rounded-lg border border-line bg-elevated p-3">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-void text-xs font-bold font-mono text-accent-bright" aria-hidden="true">PDF</span>
+            <div class="min-w-0 flex-1">
+              <p id="item-document-name" class="truncate text-sm font-medium text-ink"></p>
+              <p id="item-document-size" class="mt-0.5 text-xs text-muted"></p>
+            </div>
+            <div class="flex shrink-0 gap-2">
+              <button id="item-document-replace" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-accent-bright hover:text-accent-bright">Replace PDF</button>
+              <button id="item-document-remove" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-red-400 hover:text-red-400">Remove</button>
+            </div>
+          </div>
+          <p id="item-document-status" class="sr-only" aria-live="polite"></p>
+          <div class="mt-3">
+            <label for="item-document-url" class="mb-2 block text-xs text-muted">Or use an existing hosted PDF URL</label>
+            <input id="item-document-url" type="url" placeholder="https://…" class="admin-input" />
+          </div>
         </div>
 
         <label class="flex items-center gap-3 rounded-md border border-line bg-elevated px-3 py-3 text-sm text-ink cursor-pointer">

@@ -12,6 +12,7 @@ const state = {
   gallery: [],
   index: 0,
   lastFocused: null,
+  lightboxZoomed: false,
 };
 
 const viewers = { modal: new Set() };
@@ -88,6 +89,15 @@ function inlineDocumentUrl(url) {
     return parsed.toString();
   } catch {
     return value;
+  }
+}
+
+function documentName(url) {
+  try {
+    const path = new URL(url, window.location.origin).pathname;
+    return decodeURIComponent(path.split('/').pop() || 'Project document');
+  } catch {
+    return url.split(/[?#]/)[0].split('/').pop() || 'Project document';
   }
 }
 
@@ -227,31 +237,36 @@ const MODAL_STYLES = `
 .pf-body {
   flex: 1 1 auto;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 0.85fr);
+  overflow: auto;
 }
 
 .pf-stage {
   position: relative;
-  flex: 0 1 auto;
-  height: clamp(180px, 42dvh, 420px);
-  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 28rem;
+  height: 100%;
+  max-height: 72dvh;
   background: var(--pf-stage-bg);
   overflow: hidden;
 }
 
-.pf-panel { position: absolute; inset: 0; }
+.pf-panel { position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; }
 .pf-panel[hidden] { display: none; }
 .pf-panel iframe, .pf-panel video, .pf-panel canvas { display: block; width: 100%; height: 100%; border: 0; }
 .pf-panel canvas { min-height: 0; }
 
 .pf-tabs {
-  position: absolute; z-index: 20; top: 0.75rem; left: 0.75rem;
+  position: relative; z-index: 20; flex: 0 0 auto;
   display: flex; gap: 0.25rem; padding: 0.25rem; border-radius: 0.5rem;
   background: color-mix(in srgb, var(--pf-surface) 90%, transparent);
   border: 1px solid var(--pf-line);
   backdrop-filter: blur(8px);
+  margin: 0.75rem 0.75rem 0;
+  width: fit-content;
 }
 
 .pf-tab {
@@ -263,7 +278,6 @@ const MODAL_STYLES = `
 .pf-tab[aria-selected="true"] { background: var(--pf-accent); color: var(--pf-accent-ink); font-weight: 600; }
 
 .pf-content {
-  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -274,14 +288,15 @@ const MODAL_STYLES = `
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  border-left: 1px solid var(--pf-line);
 }
 
 .pf-text { color: var(--pf-muted); line-height: 1.7; font-size: 0.95rem; white-space: pre-line; }
 
-.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-@media (min-width: 768px) { .pf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pf-section-title { margin: 0 0 0.75rem; color: var(--pf-ink); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 
-.pf-chip { border: 1px solid var(--pf-line); background: var(--pf-elevated); border-radius: 0.75rem; padding: 0.75rem 1rem; }
+.pf-chip { border: 1px solid var(--pf-line); background: var(--pf-elevated); border-radius: 0.65rem; padding: 0.75rem; }
 .pf-chip dt { font-size: 0.65rem; letter-spacing: 0.08em; color: var(--pf-muted); font-weight: 600; text-transform: uppercase; }
 .pf-chip dd { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--pf-ink); font-weight: 500; overflow-wrap: anywhere; }
 
@@ -297,7 +312,43 @@ const MODAL_STYLES = `
   transition: filter .18s; border: none; cursor: pointer;
 }
 .pf-btn:hover { filter: brightness(1.08); }
+.pf-gallery { display: flex; flex-direction: column; min-height: 0; height: 100%; padding: 0.75rem; gap: 0.75rem; }
+.pf-gallery-main-wrap { position: relative; display: flex; flex: 1 1 auto; min-height: 0; }
+.pf-gallery-main { position: relative; display: grid; place-items: center; flex: 1 1 auto; min-height: 0; width: 100%; padding: 0; border: 1px solid var(--pf-line); border-radius: 0.75rem; background: var(--pf-surface); cursor: zoom-in; overflow: hidden; }
+.pf-gallery-main img { display: block; width: 100%; height: 100%; min-height: 15rem; object-fit: contain; }
+.pf-gallery-zoom { position: absolute; right: 0.75rem; bottom: 0.75rem; padding: 0.4rem 0.65rem; border: 1px solid rgb(255 255 255 / 0.22); border-radius: 999px; background: rgb(2 6 23 / 0.68); color: #fff; font-size: 0.7rem; }
+.pf-thumbnails { display: flex; flex: 0 0 auto; gap: 0.5rem; overflow-x: auto; padding: 0.15rem 0.1rem 0.3rem; scrollbar-width: thin; }
+.pf-thumbnail { flex: 0 0 4.5rem; height: 3.5rem; padding: 0; overflow: hidden; border: 1px solid var(--pf-line); border-radius: 0.45rem; background: var(--pf-surface); cursor: pointer; opacity: 0.68; transition: opacity .18s, border-color .18s; }
+.pf-thumbnail:hover, .pf-thumbnail[aria-current="true"] { border-color: var(--pf-accent); opacity: 1; }
+.pf-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.pf-gallery-empty { display: grid; place-items: center; min-height: 16rem; color: var(--pf-muted); }
+.pf-document { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.85rem; border: 1px solid var(--pf-line); border-radius: 0.75rem; background: var(--pf-elevated); padding: 0.9rem; }
+.pf-document-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.6rem; background: var(--pf-surface); color: var(--pf-accent); font: 700 0.7rem monospace; }
+.pf-document-info { min-width: 0; }
+.pf-document-name { overflow: hidden; color: var(--pf-ink); font-size: 0.85rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pf-document-type { margin-top: 0.2rem; color: var(--pf-muted); font-size: 0.7rem; }
+.pf-document-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0.5rem; }
+.pf-document-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; border: 1px solid var(--pf-line); border-radius: 0.5rem; padding: 0.4rem 0.7rem; color: var(--pf-ink); font-size: 0.75rem; text-decoration: none; transition: background .18s, border-color .18s; }
+.pf-document-link:hover { border-color: var(--pf-accent); background: var(--pf-surface); }
+.pf-model-download { align-self: flex-start; }
 .pf-scope :focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .pf-dialog { width: min(96vw, 42rem); height: min(94dvh, 58rem); }
+  .pf-body { display: flex; flex-direction: column; overflow-y: auto; }
+  .pf-stage { flex: 0 0 auto; height: clamp(20rem, 52dvh, 32rem); min-height: 20rem; max-height: none; }
+  .pf-content { overflow: visible; border-left: 0; border-top: 1px solid var(--pf-line); padding: 1.1rem; }
+}
+
+@media (max-width: 480px) {
+  .pf-backdrop { padding: 0.45rem; }
+  .pf-dialog { width: 100%; height: min(96dvh, 58rem); border-radius: 0.75rem; }
+  .pf-head { padding: 0.85rem 1rem !important; }
+  .pf-stage { height: 48dvh; min-height: 17rem; }
+  .pf-gallery { padding: 0.5rem; gap: 0.5rem; }
+  .pf-thumbnail { flex-basis: 3.75rem; height: 3rem; }
+  .pf-content { gap: 1rem; }
+}
 `;
 
 function ensureStyles() {
@@ -686,7 +737,6 @@ async function mountModelPreview(element, owner = 'modal') {
 function buildPanels(item) {
   const panels = [];
   const youtubeUrl = toYouTubeEmbedUrl(item.videoUrl);
-  const documentUrl = inlineDocumentUrl(item.documentUrl);
 
   if (item.modelUrl) {
     panels.push({
@@ -702,18 +752,16 @@ function buildPanels(item) {
     panels.push({
       key: 'gallery',
       label: `Images (${item.gallery.length})`,
-      html: `<div class="relative flex h-full w-full items-center justify-center p-4">
-          <img data-gallery-image src="${esc(item.gallery[0])}" alt="${esc(item.title)} render 1" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain" />
-          ${item.gallery.length > 1 ? `<button type="button" data-gallery-prev class="gallery-control gallery-control--prev" aria-label="Previous image">‹</button><button type="button" data-gallery-next class="gallery-control gallery-control--next" aria-label="Next image">›</button><span data-gallery-count class="absolute bottom-3 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">1 / ${item.gallery.length}</span>` : ''}
+      html: `<div class="pf-gallery">
+          <div class="pf-gallery-main-wrap">
+            <button type="button" data-open-lightbox class="pf-gallery-main" aria-label="Open image 1 in full screen">
+              <img data-gallery-image src="${esc(item.gallery[0])}" alt="${esc(item.title)} — image 1 of ${item.gallery.length}" decoding="async" fetchpriority="high" />
+              <span class="pf-gallery-zoom" aria-hidden="true">⌕ &nbsp; View full size</span>
+            </button>
+            ${item.gallery.length > 1 ? `<button type="button" data-gallery-prev class="gallery-control gallery-control--prev" aria-label="Previous image">‹</button><button type="button" data-gallery-next class="gallery-control gallery-control--next" aria-label="Next image">›</button><span data-gallery-count class="absolute right-5 top-5 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">1 / ${item.gallery.length}</span>` : ''}
+          </div>
+          ${item.gallery.length > 1 ? `<div class="pf-thumbnails" aria-label="Choose project image">${item.gallery.map((url, i) => `<button type="button" class="pf-thumbnail" data-gallery-thumb="${i}" aria-label="Show image ${i + 1}" aria-current="${i === 0}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`).join('')}</div>` : ''}
         </div>`,
-    });
-  }
-
-  if (documentUrl) {
-    panels.push({
-      key: 'pdf',
-      label: 'Document',
-      html: `<iframe data-src="${esc(documentUrl)}" title="${esc(item.title)}" class="w-full h-full"></iframe>`,
     });
   }
 
@@ -802,6 +850,7 @@ function paintHeader(dialog, item) {
 /* ====================================================================== */
 
 function closeModal() {
+  closeLightbox();
   const modal = document.getElementById('portfolio-modal');
   const body = document.getElementById('portfolio-modal-body');
   if (!modal) return;
@@ -810,6 +859,8 @@ function closeModal() {
   destroyViewers('modal');
   if (body) body.innerHTML = '';
   document.body.style.overflow = '';
+  state.lastFocused?.focus?.();
+  state.lastFocused = null;
 }
 
 function openModal(card) {
@@ -821,6 +872,7 @@ function openModal(card) {
   destroyViewers('modal');
 
   const item = readCard(card);
+  state.lastFocused = document.activeElement;
   state.gallery = item.gallery;
   state.index = 0;
 
@@ -844,16 +896,32 @@ function openModal(card) {
       </div>`
     : `<div class="pf-stage"><div class="pf-content" style="justify-content:center;align-items:center;text-align:center;">No preview available.</div></div>`;
 
-  const downloadUrl = item.allowDownload ? (item.modelUrl || item.documentUrl) : '';
-  const contentHtml = `<div class="pf-content">
-      <p class="pf-text">${esc(item.description || 'No description provided.')}</p>
-      ${item.metadata.length ? `<dl class="pf-grid">${item.metadata
+  const documentUrl = inlineDocumentUrl(item.documentUrl);
+  const documentLabel = documentUrl ? documentName(documentUrl) : '';
+  const documentExtension = documentLabel.includes('.') ? documentLabel.split('.').pop().toUpperCase() : 'FILE';
+  const contentHtml = `<aside class="pf-content">
+      <section>
+        <h3 class="pf-section-title">Project overview</h3>
+        <p class="pf-text">${esc(item.description || 'No description provided.')}</p>
+      </section>
+      ${item.metadata.length ? `<section><h3 class="pf-section-title">Specifications</h3><dl class="pf-grid">${item.metadata
         .map(([label, value]) => `<div class="pf-chip"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`)
-        .join('')}</dl>` : ''}
-      ${item.tags.length ? `<div class="flex flex-wrap gap-2">${item.tags
-        .map((tag) => `<span class="pf-tag">${esc(tag)}</span>`).join('')}</div>` : ''}
-      ${downloadUrl ? `<div><a class="pf-btn" href="${esc(downloadUrl)}" download target="_blank" rel="noopener noreferrer">Download Model</a></div>` : ''}
-    </div>`;
+        .join('')}</dl></section>` : ''}
+      ${item.tags.length ? `<section><h3 class="pf-section-title">Project tags</h3><div class="flex flex-wrap gap-2">${item.tags
+        .map((tag) => `<span class="pf-tag">${esc(tag)}</span>`).join('')}</div></section>` : ''}
+      ${documentUrl ? `<section class="pf-document-section">
+        <h3 class="pf-section-title">Project files</h3>
+        <div class="pf-document">
+          <span class="pf-document-icon" aria-hidden="true">${esc(documentExtension.slice(0, 4))}</span>
+          <div class="pf-document-info"><div class="pf-document-name" title="${esc(documentLabel)}">${esc(documentLabel)}</div><div class="pf-document-type">Technical document · ${esc(documentExtension)}${item.allowDownload ? ' · Download available' : ''}</div></div>
+          <div class="pf-document-actions">
+            <a class="pf-document-link" href="${esc(documentUrl)}" target="_blank" rel="noopener noreferrer">Preview document ↗</a>
+            ${item.allowDownload ? `<a class="pf-document-link" href="${esc(item.documentUrl)}" download target="_blank" rel="noopener noreferrer">Download ↓</a>` : ''}
+          </div>
+        </div>
+      </section>` : ''}
+      ${item.allowDownload && item.modelUrl ? `<a class="pf-btn pf-model-download" href="${esc(item.modelUrl)}" download target="_blank" rel="noopener noreferrer">Download 3D model</a>` : ''}
+    </aside>`;
 
   body.innerHTML = stageHtml + contentHtml;
 
@@ -888,6 +956,13 @@ function openModal(card) {
     state.index = (state.index + 1) % state.gallery.length;
     updateGalleryImage(body);
   });
+  body.querySelector('[data-open-lightbox]')?.addEventListener('click', openLightbox);
+  body.querySelectorAll('[data-gallery-thumb]').forEach((thumb) => {
+    thumb.addEventListener('click', () => {
+      state.index = Number(thumb.dataset.galleryThumb);
+      updateGalleryImage(body);
+    });
+  });
 
   if (panels.length) activateTab(panels[0].key);
 
@@ -901,9 +976,73 @@ function updateGalleryImage(body) {
   const image = body.querySelector('[data-gallery-image]');
   if (!image || !state.gallery.length) return;
   image.src = state.gallery[state.index];
-  image.alt = `${document.getElementById('portfolio-modal-title')?.textContent || 'Project'} render ${state.index + 1}`;
+  const title = document.getElementById('portfolio-modal-title')?.textContent || 'Project';
+  image.alt = `${title} — image ${state.index + 1} of ${state.gallery.length}`;
+  body.querySelector('[data-open-lightbox]')?.setAttribute('aria-label', `Open image ${state.index + 1} in full screen`);
   const count = body.querySelector('[data-gallery-count]');
   if (count) count.textContent = `${state.index + 1} / ${state.gallery.length}`;
+  body.querySelectorAll('[data-gallery-thumb]').forEach((thumb) => {
+    const active = Number(thumb.dataset.galleryThumb) === state.index;
+    thumb.setAttribute('aria-current', String(active));
+    if (active) thumb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  if (document.getElementById('portfolio-lightbox')?.classList.contains('flex')) updateLightboxImage();
+}
+
+function openLightbox() {
+  if (!state.gallery.length) return;
+  const lightbox = document.getElementById('portfolio-lightbox');
+  if (!lightbox) return;
+  state.lightboxZoomed = false;
+  lightbox.classList.remove('hidden');
+  lightbox.classList.add('flex');
+  lightbox.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  updateLightboxImage();
+  lightbox.querySelector('[data-lightbox-close]')?.focus();
+}
+
+function closeLightbox() {
+  const lightbox = document.getElementById('portfolio-lightbox');
+  if (!lightbox || lightbox.classList.contains('hidden')) return;
+  lightbox.classList.add('hidden');
+  lightbox.classList.remove('flex');
+  lightbox.setAttribute('aria-hidden', 'true');
+  state.lightboxZoomed = false;
+  const image = document.getElementById('portfolio-lightbox-image');
+  image?.classList.remove('is-zoomed');
+  image?.removeAttribute('src');
+  if (document.getElementById('portfolio-modal')?.classList.contains('flex')) {
+    document.body.style.overflow = 'hidden';
+    document.querySelector('[data-open-lightbox]')?.focus();
+  } else {
+    document.body.style.overflow = '';
+  }
+}
+
+function updateLightboxImage() {
+  const image = document.getElementById('portfolio-lightbox-image');
+  if (!image || !state.gallery.length) return;
+  image.src = state.gallery[state.index];
+  image.alt = `${document.getElementById('portfolio-modal-title')?.textContent || 'Project'} — image ${state.index + 1} of ${state.gallery.length}`;
+  image.classList.toggle('is-zoomed', state.lightboxZoomed);
+  const zoomButton = document.querySelector('[data-lightbox-zoom]');
+  if (zoomButton) {
+    zoomButton.textContent = state.lightboxZoomed ? 'Fit' : 'Zoom';
+    zoomButton.setAttribute('aria-label', state.lightboxZoomed ? 'Fit image to screen' : 'Zoom image');
+  }
+  document.querySelectorAll('[data-lightbox-prev], [data-lightbox-next]').forEach((button) => {
+    button.hidden = state.gallery.length < 2;
+  });
+  const counter = document.getElementById('portfolio-lightbox-counter');
+  if (counter) counter.textContent = `${state.index + 1} / ${state.gallery.length}`;
+}
+
+function navigateGallery(direction) {
+  if (state.gallery.length < 2) return;
+  state.index = (state.index + direction + state.gallery.length) % state.gallery.length;
+  const body = document.getElementById('portfolio-modal-body');
+  if (body) updateGalleryImage(body);
 }
 
 /* ====================================================================== */
@@ -985,7 +1124,30 @@ export async function initPortfolio({ getLocale = () => 'en' } = {}) {
     if (e.target === modal) closeModal();
   });
 
+  const lightbox = document.getElementById('portfolio-lightbox');
+  lightbox?.querySelector('[data-lightbox-close]')?.addEventListener('click', closeLightbox);
+  lightbox?.querySelector('[data-lightbox-prev]')?.addEventListener('click', () => navigateGallery(-1));
+  lightbox?.querySelector('[data-lightbox-next]')?.addEventListener('click', () => navigateGallery(1));
+  lightbox?.querySelector('[data-lightbox-zoom]')?.addEventListener('click', () => {
+    state.lightboxZoomed = !state.lightboxZoomed;
+    updateLightboxImage();
+  });
+  lightbox?.addEventListener('click', (event) => {
+    if (event.target === lightbox) closeLightbox();
+  });
+  document.getElementById('portfolio-lightbox-image')?.addEventListener('click', () => {
+    state.lightboxZoomed = !state.lightboxZoomed;
+    updateLightboxImage();
+  });
+
   window.addEventListener('keydown', (e) => {
+    const lightboxOpen = document.getElementById('portfolio-lightbox')?.classList.contains('flex');
+    if (lightboxOpen) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeLightbox(); }
+      if (e.key === 'ArrowLeft') navigateGallery(-1);
+      if (e.key === 'ArrowRight') navigateGallery(1);
+      return;
+    }
     if (e.key === 'Escape') closeModal();
   });
 }

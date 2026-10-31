@@ -328,17 +328,66 @@ h1, h2, h3, h4 {
 .lightbox-control:hover { background: rgb(var(--color-accent) / 0.5); }
 .lightbox-control--prev { left: 1.25rem; }
 .lightbox-control--next { right: 1.25rem; }
-.lightbox-counter {
+#portfolio-lightbox { z-index: 1100; overscroll-behavior: contain; }
+#portfolio-lightbox-image {
+  display: block;
+  max-width: min(90vw, 88rem);
+  max-height: 84dvh;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: transform 0.25s ease;
+}
+#portfolio-lightbox-image.is-zoomed {
+  transform: scale(2);
+  cursor: zoom-out;
+}
+.lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  font-size: 1.75rem;
+}
+.lightbox-close:hover { background: rgb(var(--color-accent) / 0.5); }
+.lightbox-zoom {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  z-index: 2;
+  min-width: 4rem;
+  min-height: 2.5rem;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  font: 0.7rem 'JetBrains Mono', monospace;
+}
+.lightbox-zoom:hover { background: rgb(var(--color-accent) / 0.5); }
+.lightbox-hint {
   position: absolute;
   bottom: 1.25rem;
   left: 50%;
   transform: translateX(-50%);
+  color: rgb(255 255 255 / 0.65);
+  font: 0.65rem 'JetBrains Mono', monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+.lightbox-counter {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
   color: #fff;
   font: 0.75rem 'JetBrains Mono', monospace;
-}
-
-#portfolio-lightbox {
-  overscroll-behavior: contain;
 }
 
 @media (max-width: 640px) {
@@ -347,6 +396,12 @@ h1, h2, h3, h4 {
   .lightbox-control { width: 2.5rem; height: 2.5rem; }
   .lightbox-control--prev { left: 0.5rem; }
   .lightbox-control--next { right: 0.5rem; }
+  #portfolio-lightbox { padding: 3.5rem 0.5rem; }
+  #portfolio-lightbox-image { max-width: 100%; max-height: 78dvh; }
+  .lightbox-close { top: 0.5rem; right: 0.5rem; }
+  .lightbox-zoom { top: 0.65rem; left: 0.65rem; }
+  .lightbox-hint { font-size: 0.58rem; bottom: 0.65rem; }
+  .lightbox-counter { bottom: 1.8rem; }
 }
 
 ::-webkit-scrollbar {

@@ -34,9 +34,17 @@ npm run build   # outputs dist/ with index.html + admin.html
 npm run preview # sanity-check the production build locally
 ```
 
-`dist/` is static — deploy it to Vercel, Netlify, Cloudflare Pages, or any
-static host. Set the two `VITE_SUPABASE_*` env vars in your host's build
-settings as well, since they're baked in at build time.
+Deploy to Vercel to use the dynamic `/sitemap.xml` endpoint. Set
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the Vite build, and
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` for the sitemap function's runtime
+(the function also accepts the `VITE_*` values). These should be the Supabase
+project URL and anon/public key, never the service-role key.
+
+The Vercel function at `api/sitemap.js` fetches public blog posts on each
+request, so new posts appear without rebuilding or changing the static site.
+The current `blog_posts` table has no active/draft status column; as with the
+public blog page, all rows readable under its public Supabase policy are
+included. The static homepage and blog index are included as well.
 
 ## 4. Replacing placeholder assets
 

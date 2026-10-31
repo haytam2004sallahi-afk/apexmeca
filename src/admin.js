@@ -47,7 +47,16 @@ const itemGalleryFiles = $('item-gallery-files');
 const itemModelFile = $('item-model-file');
 const itemImageUrl = $('item-primary-image-url');
 const itemGalleryUrls = $('item-gallery-urls');
+const itemDocumentFile = $('item-document-file');
 const itemDocumentUrl = $('item-document-url');
+const itemDocumentDropzone = $('item-document-dropzone');
+const itemDocumentBrowse = $('item-document-browse');
+const itemDocumentPreview = $('item-document-preview');
+const itemDocumentName = $('item-document-name');
+const itemDocumentSize = $('item-document-size');
+const itemDocumentReplace = $('item-document-replace');
+const itemDocumentRemove = $('item-document-remove');
+const itemDocumentStatus = $('item-document-status');
 const itemModelUrl = $('item-model-3d-url');
 const itemVideoUrl = $('item-video-url');
 const itemTags = $('item-tags');
@@ -96,10 +105,11 @@ function showDashboard() {
 }
 
 async function uploadFile(file, folder) {
-  const path = `portfolio/${folder}/${file.name}`;
+  const filename = file.name.replace(/[\\/?#%:]/g, '_');
+  const path = `portfolio/${folder}/${filename}`;
   const { error } = await supabase.storage.from('portfolio').upload(path, file, {
     upsert: false,
-    contentType: file.type || undefined,
+    contentType: filename.toLowerCase().endsWith('.pdf') ? 'application/pdf' : file.type || undefined,
   });
   if (error) throw error;
   return supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
@@ -114,15 +124,91 @@ function mediaType(file) {
   return 'image';
 }
 
+function formatFileSize(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function documentFilename(url) {
+  try {
+    return decodeURIComponent(new URL(url, window.location.origin).pathname.split('/').pop() || 'Attached PDF');
+  } catch {
+    return url.split(/[?#]/)[0].split('/').pop() || 'Attached PDF';
+  }
+}
+
+function renderDocumentPreview() {
+  if (!itemDocumentPreview) return;
+  const file = itemDocumentFile?.files?.[0];
+  const url = itemDocumentUrl?.value.trim();
+  if (!file && !url) {
+    itemDocumentPreview.classList.add('hidden');
+    itemDocumentPreview.classList.remove('flex');
+    itemDocumentStatus.textContent = '';
+    return;
+  }
+  itemDocumentName.textContent = file?.name || documentFilename(url);
+  itemDocumentSize.textContent = file
+    ? `${formatFileSize(file.size)} · Ready to upload when you save`
+    : 'Existing hosted PDF';
+  itemDocumentPreview.classList.remove('hidden');
+  itemDocumentPreview.classList.add('flex');
+  itemDocumentStatus.textContent = `${itemDocumentName.textContent}, ${itemDocumentSize.textContent}`;
+}
+
+function selectDocumentFile(file) {
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name) || (file.type && !['application/pdf', 'application/octet-stream'].includes(file.type))) {
+    setStatus(itemStatus, 'Choose a valid PDF file.', 'error');
+    return;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    setStatus(itemStatus, FILE_SIZE_ERROR, 'error');
+    return;
+  }
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  itemDocumentFile.files = transfer.files;
+  renderDocumentPreview();
+}
+
+itemDocumentBrowse?.addEventListener('click', () => itemDocumentFile?.click());
+itemDocumentReplace?.addEventListener('click', () => itemDocumentFile?.click());
+itemDocumentFile?.addEventListener('change', () => selectDocumentFile(itemDocumentFile.files?.[0]));
+itemDocumentUrl?.addEventListener('input', renderDocumentPreview);
+itemDocumentRemove?.addEventListener('click', () => {
+  if (itemDocumentFile) itemDocumentFile.value = '';
+  if (itemDocumentUrl) itemDocumentUrl.value = '';
+  renderDocumentPreview();
+});
+itemDocumentDropzone?.addEventListener('keydown', (event) => {
+  if (event.target !== itemDocumentDropzone || !['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  itemDocumentFile?.click();
+});
+['dragenter', 'dragover'].forEach((eventName) => itemDocumentDropzone?.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  itemDocumentDropzone.classList.add('border-accent-bright', 'bg-accent-bright/10');
+}));
+['dragleave', 'drop'].forEach((eventName) => itemDocumentDropzone?.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  itemDocumentDropzone.classList.remove('border-accent-bright', 'bg-accent-bright/10');
+}));
+itemDocumentDropzone?.addEventListener('drop', (event) => {
+  selectDocumentFile(event.dataTransfer?.files?.[0]);
+});
+
 async function savePortfolioItem() {
   const primaryFile = itemPrimaryImageFile?.files?.[0];
   const galleryFiles = [...(itemGalleryFiles?.files || [])];
   const modelFile = itemModelFile?.files?.[0];
-  const files = [primaryFile, ...galleryFiles, modelFile].filter(Boolean);
+  const documentFile = itemDocumentFile?.files?.[0];
+  const files = [primaryFile, ...galleryFiles, modelFile, documentFile].filter(Boolean);
   if (files.some((file) => file.size > MAX_UPLOAD_BYTES)) throw new Error(FILE_SIZE_ERROR);
   if (primaryFile && !primaryFile.type.startsWith('image/')) throw new Error('The primary cover must be an image.');
   if (galleryFiles.some((file) => !file.type.startsWith('image/'))) throw new Error('Gallery files must be images.');
   if (modelFile && !/\.(stl|glb|gltf|step|stp)$/i.test(modelFile.name)) throw new Error('Use an STL, GLB, GLTF, STEP, or STP model file.');
+  if (documentFile && (!/\.pdf$/i.test(documentFile.name) || (documentFile.type && !['application/pdf', 'application/octet-stream'].includes(documentFile.type)))) throw new Error('The project attachment must be a PDF file.');
   const base = {
     title: itemTitle.value.trim(),
     category: itemCategory.value,
@@ -157,8 +243,15 @@ async function savePortfolioItem() {
     ...itemGalleryUrls.value.split(/[\n,]+/).map((url) => url.trim()).filter(Boolean),
   ])];
   const model3dUrl = modelFile ? await upload(modelFile) : base.model_url || null;
+  const documentUrl = documentFile ? await upload(documentFile) : base.document_url;
+  if (documentFile) {
+    itemDocumentUrl.value = documentUrl;
+    itemDocumentFile.value = '';
+    renderDocumentPreview();
+  }
   const projectData = {
     ...base,
+    document_url: documentUrl,
     primary_image_url: primaryImage,
     gallery_images: galleryImages,
     model_3d_url: model3dUrl,
@@ -193,6 +286,7 @@ itemForm?.addEventListener('submit', async (event) => {
 function resetItemForm() {
   itemId.value = '';
   itemForm?.reset();
+  renderDocumentPreview();
   itemSubmitBtn.textContent = 'Save item';
   itemCancelBtn?.classList.add('hidden');
 }
@@ -268,6 +362,7 @@ async function editPortfolioItem(id) {
   const oldImages = Array.isArray(data.image_urls) ? data.image_urls : [];
   itemGalleryUrls.value = (data.gallery_images?.length ? data.gallery_images : oldImages.filter((url) => url !== itemImageUrl.value)).join('\n');
   itemDocumentUrl.value = data.document_url || '';
+  renderDocumentPreview();
   itemModelUrl.value = data.model_3d_url || data.model_url || '';
   itemVideoUrl.value = data.video_url || '';
   itemTags.value = normalizeTags(data.tags).join(', ');
