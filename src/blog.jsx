@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ReactMarkdown from 'react-markdown';
 import { parse as parseYaml } from 'yaml';
 import { supabase } from './lib/supabaseClient.js';
+import { localizeFields } from './lib/localization.js';
 
 const postModules = import.meta.glob('./content/posts/*.md', {
   eager: true,
@@ -60,8 +61,9 @@ async function loadPosts() {
   const fallbackPosts = loadStaticPosts();
   const { data, error } = await supabase
     .from('blog_posts')
-    .select('id, title, slug, published_at, tags, excerpt, cover_image, content')
+    .select('*')
     .order('published_at', { ascending: false });
+  if (error) console.error('[Blog] Could not load published posts:', error);
   if (error || !data?.length) return fallbackPosts;
   return data.map((post) => ({
     ...post,
@@ -73,17 +75,48 @@ async function loadPosts() {
   }));
 }
 
-function BlogHeader() {
+const BLOG_TEXT = {
+  fr: {
+    backHome: 'Retour à l’accueil',
+    lightTheme: 'Mode clair',
+    darkTheme: 'Mode sombre',
+    kicker: 'Carnet technique / 01',
+    title: 'Des idées d’ingénierie concrètes.',
+    intro: 'Conseils pratiques sur la CAO, la tôlerie et les choix qui transforment une géométrie précise en pièce prête à fabriquer.',
+    empty: 'Aucun article trouvé.',
+    loading: 'Chargement des articles...',
+    notFound: '404 / Introuvable',
+    missingTitle: 'Cet article n’existe pas.',
+    backPosts: '← Tous les articles',
+  },
+};
+
+function readTheme() {
+  return localStorage.getItem('apex-meca-theme') === 'light' ? 'light' : 'dark';
+}
+
+function localizePost(post, locale) {
+  const localized = localizeFields(post, locale, ['title', 'excerpt', 'description', 'content', 'tags']);
+  return {
+    ...localized,
+    description: localized.excerpt || localized.description || '',
+    tags: normalizeTags(localized.tags),
+  };
+}
+
+function formatPostDate(date, locale) {
+  if (!date) return '';
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? date : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed);
+}
+
+function BlogHeader({ theme, text, onThemeChange }) {
   return (
     <header className="blog-header">
-      <a href="/" className="font-display text-lg tracking-tightish text-ink">Apex Meca <span className="font-mono text-xs text-accent-bright">/AXM</span></a>
-      <nav className="blog-nav" aria-label="Primary navigation">
-        <a href="/#services">Services</a>
-        <a href="/#portfolio">Portfolio</a>
-        <a href="/#toolset">Software</a>
-        <a href="/#contact">Contact</a>
-        <a href="/blog" aria-current="page">Blog</a>
-      </nav>
+      <a href="/" className="blog-header__home">{text.backHome}</a>
+      <div className="blog-header__controls">
+        <button type="button" className="blog-header__button" onClick={onThemeChange} aria-label={theme === 'dark' ? text.lightTheme : text.darkTheme}>{theme === 'dark' ? '◐' : '●'}</button>
+      </div>
     </header>
   );
 }
@@ -100,36 +133,36 @@ function TagList({ tags = [] }) {
   return <div className="blog-tags">{normalizeTags(tags).map((tag) => <span className="blog-tag" key={tag}>{tag}</span>)}</div>;
 }
 
-function BlogIndex({ posts }) {
+function BlogIndex({ posts, text, locale }) {
   return (
     <>
-      <p className="blog-kicker">Field notes / 01</p>
-      <h1 className="blog-title text-white">Engineering ideas, made tangible.</h1>
-      <p className="blog-intro text-slate-200">Practical notes on CAD, sheet-metal design, and the decisions that turn clean geometry into manufacture-ready work.</p>
+      <p className="blog-kicker">{text.kicker}</p>
+      <h1 className="blog-title text-white">{text.title}</h1>
+      <p className="blog-intro text-slate-200">{text.intro}</p>
       {posts.length ? (
         <div className="blog-grid">
           {posts.map((post) => (
             <a className="blog-card text-white" href={`/blog/${post.slug}`} key={post.slug}>
-              <span className="blog-card__meta">{post.date} / {formatTags(post.tags) || 'Design notes'}</span>
+              <span className="blog-card__meta">{formatPostDate(post.date, locale)} / {formatTags(post.tags) || text.kicker}</span>
               <h2>{post.title}</h2>
               <p className="text-slate-200">{post.description}</p>
               <TagList tags={post.tags} />
             </a>
           ))}
         </div>
-      ) : <p className="blog-empty text-slate-200">No posts found. Check the Markdown glob and frontmatter.</p>}
+      ) : <p className="blog-empty text-slate-200">{text.empty}</p>}
     </>
   );
 }
 
-function BlogPost({ post }) {
+function BlogPost({ post, text, locale }) {
   if (!post) {
-    return <><p className="blog-kicker">404 / Not found</p><h1 className="blog-title text-white">This note does not exist.</h1><a className="blog-back" href="/blog">← Back to all posts</a></>;
+    return <><p className="blog-kicker">{text.notFound}</p><h1 className="blog-title text-white">{text.missingTitle}</h1><a className="blog-back" href="/blog">{text.backPosts}</a></>;
   }
   return (
     <article className="blog-post">
-      <a className="blog-back !mt-0" href="/blog">← Back to all posts</a>
-      <p className="blog-post__meta">{post.date} / {formatTags(post.tags)}</p>
+      <a className="blog-back !mt-0" href="/blog">{text.backPosts}</a>
+      <p className="blog-post__meta">{formatPostDate(post.date, locale)} / {formatTags(post.tags)}</p>
       <h1 className="text-white">{post.title}</h1>
       <p className="blog-post__description text-slate-200">{post.description}</p>
       <div className="markdown-body"><ReactMarkdown>{post.content}</ReactMarkdown></div>
@@ -137,20 +170,76 @@ function BlogPost({ post }) {
   );
 }
 
-export async function renderBlog() {
+function BlogApp() {
   const requestedSlug = window.location.pathname.replace(/^\/blog\/?/, '').replace(/\/$/, '');
-  document.body.innerHTML = '<div id="blog-root"></div>';
-  const root = createRoot(document.getElementById('blog-root'));
-  root.render(<div className="blog-page"><BlogHeader /><main className="blog-shell"><p className="blog-kicker">Loading field notes...</p></main><BlogFooter /></div>);
-  const posts = await loadPosts();
+  const locale = 'fr';
+  const [theme, setTheme] = useState(readTheme);
+  const [posts, setPosts] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const text = BLOG_TEXT[locale];
+  const localizedPosts = posts.map((post) => localizePost(post, locale));
   const slug = requestedSlug ? normalizeSlug(requestedSlug) : '';
-  const post = slug ? posts.find((item) => normalizeSlug(item.slug) === slug) : null;
-  document.title = post ? `${post.title} — Apex Meca` : 'Blog — Apex Meca';
-  root.render(
+  const post = slug ? localizedPosts.find((item) => normalizeSlug(item.slug) === slug) : null;
+
+  useEffect(() => {
+    let active = true;
+    loadPosts().then((items) => {
+      if (!active) return;
+      setPosts(items);
+      setLoaded(true);
+    }).catch((error) => {
+      console.error('[Blog] Could not load posts:', error);
+      if (active) setLoaded(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const onThemeChange = (event) => setTheme(event.detail?.theme === 'light' ? 'light' : readTheme());
+    const onStorage = (event) => {
+      if (event.key === 'apex-meca-theme') setTheme(event.newValue === 'light' ? 'light' : 'dark');
+    };
+    window.addEventListener('apex:theme-change', onThemeChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('apex:theme-change', onThemeChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dataset.theme = theme;
+    const title = post ? `${post.title} — Apex Meca` : 'Blog — Apex Meca';
+    document.title = title;
+  }, [locale, theme, post?.title]);
+
+  const changeTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('apex-meca-theme', nextTheme);
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.dispatchEvent(new CustomEvent('apex:theme-change', { detail: { theme: nextTheme } }));
+  };
+
+  return (
     <div className="blog-page">
-      <BlogHeader />
-      <main className="blog-shell">{requestedSlug ? <BlogPost post={post} /> : <BlogIndex posts={posts} />}</main>
+      <BlogHeader theme={theme} text={text} onThemeChange={changeTheme} />
+      <main className="blog-shell">
+        {!loaded
+          ? <p className="blog-kicker">{text.loading}</p>
+          : requestedSlug
+            ? <BlogPost post={post} text={text} locale={locale} />
+            : <BlogIndex posts={localizedPosts} text={text} locale={locale} />}
+      </main>
       <BlogFooter />
     </div>
   );
+}
+
+export function renderBlog() {
+  const requestedSlug = window.location.pathname.replace(/^\/blog\/?/, '').replace(/\/$/, '');
+  document.body.innerHTML = '<div id="blog-root"></div>';
+  const root = createRoot(document.getElementById('blog-root'));
+  root.render(<BlogApp key={requestedSlug} />);
 }

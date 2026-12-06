@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -63,7 +63,7 @@
     .admin-body.admin-sidebar-collapsed .admin-nav-link b { display: none; }
     .metric-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
     .metric-card:hover { transform: translateY(-3px); border-color: rgba(56,189,248,.45); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
-    @media (max-width: 640px) { #dashboard-view:not(.hidden) { display: block; } .admin-sidebar { width: 100%; min-height: auto; } .admin-workspace { padding: 1.25rem; } }
+    @media (max-width: 640px) { #dashboard-view:not(.hidden) { display: block; }     .admin-sidebar, .admin-sidebar.w-64 { width: 100%; flex: 0 0 auto; min-height: auto; } .admin-workspace { padding: 1.25rem; } }
     .admin-input {
       width: 100%;
       background: #171717;
@@ -75,6 +75,17 @@
       outline: none;
     }
     .admin-input:focus { border-color: #38bdf8; }
+    @media (max-width: 640px) {
+      .admin-sidebar { padding: .5rem; border-right: 0; border-bottom: 1px solid #262626; }
+      .admin-sidebar > p { display: none; }
+      .admin-sidebar > nav { display: flex; gap: .35rem; overflow-x: auto; padding-bottom: .25rem; }
+      .admin-sidebar > nav > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+      .admin-sidebar > nav > button { width: auto; flex: 0 0 auto; min-height: 2.75rem; padding-inline: .65rem; white-space: nowrap; }
+      .admin-sidebar > nav > button b { display: none; }
+      .admin-workspace { padding: 1rem; }
+      .admin-input, #experience-form input, #experience-form select, #experience-form textarea { min-height: 2.75rem; }
+      #experience-form textarea { min-height: 5rem; }
+    }
   </style>
 
   <script type="module" src="/src/admin.js"></script>
@@ -84,28 +95,28 @@
   <header class="border-b border-line sticky top-0 z-30 bg-void/90 backdrop-blur-md">
     <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
       <a href="/index.html" class="font-display text-lg">Apex Meca <span class="text-accent-bright font-mono text-xs">/AXM · admin</span></a>
-      <div class="flex items-center gap-3"><button id="admin-sidebar-toggle" type="button" class="w-9 h-9 rounded-full border border-line text-muted" aria-label="Collapse sidebar">≡</button><span class="hidden sm:inline-flex items-center gap-2 text-xs font-mono text-muted"><i class="w-2 h-2 rounded-full bg-emerald-400"></i> Supabase connected</span><button id="admin-theme-toggle" type="button" class="w-9 h-9 rounded-full border border-line text-muted" aria-label="Toggle theme">◐</button><span class="hidden md:inline text-sm text-muted">Haytam Sallahi</span><button id="logout-btn" class="hidden font-mono text-xs text-muted hover:text-ink cursor-pointer">Log out</button></div>
+      <div class="flex items-center gap-3"><button id="admin-sidebar-toggle" type="button" class="w-9 h-9 rounded-full border border-line text-muted" aria-label="Réduire le menu latéral">≡</button><span class="hidden sm:inline-flex items-center gap-2 text-xs font-mono text-muted"><i class="w-2 h-2 rounded-full bg-emerald-400"></i> Supabase connecté</span><button id="admin-theme-toggle" type="button" class="w-9 h-9 rounded-full border border-line text-muted" aria-label="Changer de thème">◐</button><span class="hidden md:inline text-sm text-muted">Haytam Sallahi</span><button id="logout-btn" class="hidden font-mono text-xs text-muted hover:text-ink cursor-pointer">Se déconnecter</button></div>
     </div>
   </header>
 
   <!-- LOGIN VIEW -->
   <section id="login-view" class="max-w-sm mx-auto px-6 py-24">
-    <h1 class="font-display text-2xl mb-2">Admin sign-in</h1>
-    <p class="text-muted text-sm mb-8">Restricted to the site owner. Authenticated via Supabase.</p>
+    <h1 class="font-display text-2xl mb-2">Connexion à l’administration</h1>
+    <p class="text-muted text-sm mb-8">Accès réservé au propriétaire du site. Authentification via Supabase.</p>
 
     <form id="login-form" class="glass rounded-lg p-6 space-y-4">
       <div>
-        <label for="login-email" class="block text-xs font-mono text-muted mb-2">Email</label>
+        <label for="login-email" class="block text-xs font-mono text-muted mb-2">E-mail</label>
         <input id="login-email" type="email" required autocomplete="username"
           class="w-full bg-elevated border border-line rounded-md px-4 py-3 text-sm focus:border-accent-bright outline-none text-ink" />
       </div>
       <div>
-        <label for="login-password" class="block text-xs font-mono text-muted mb-2">Password</label>
+        <label for="login-password" class="block text-xs font-mono text-muted mb-2">Mot de passe</label>
         <input id="login-password" type="password" required autocomplete="current-password"
           class="w-full bg-elevated border border-line rounded-md px-4 py-3 text-sm focus:border-accent-bright outline-none text-ink" />
       </div>
       <button type="submit" class="w-full bg-ink text-void font-medium text-sm py-3 rounded-md hover:bg-accent-bright transition-colors cursor-pointer">
-        Sign in
+        Se connecter
       </button>
       <p id="login-status" class="text-sm min-h-[1.25rem]"></p>
     </form>
@@ -114,118 +125,121 @@
   <!-- DASHBOARD VIEW -->
   <section id="dashboard-view" class="hidden min-h-[calc(100vh-4rem)]">
     <aside class="admin-sidebar w-64 flex-shrink-0 border-r border-line bg-void/80 backdrop-blur-xl p-3 overflow-y-auto">
-      <p class="px-3 py-5 text-[10px] uppercase tracking-[.2em] text-muted font-mono admin-sidebar-label">Workspace</p>
+      <p class="px-3 py-5 text-[10px] uppercase tracking-[.2em] text-muted font-mono admin-sidebar-label">Espace de travail</p>
       <nav class="space-y-1">
-        <button data-admin-tab="overview" class="admin-nav-link active w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>⌂</span><span class="admin-sidebar-label">Overview</span></button>
+        <button data-admin-tab="overview" class="admin-nav-link active w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>⌂</span><span class="admin-sidebar-label">Vue d’ensemble</span></button>
         <button data-admin-tab="portfolio" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>◈</span><span class="admin-sidebar-label">Portfolio</span><b id="portfolio-count" class="ml-auto text-[10px] text-muted">0</b></button>
-        <button data-admin-tab="blog" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>✎</span><span class="admin-sidebar-label">Articles / Blog</span><b id="blog-count" class="ml-auto text-[10px] text-muted">0</b></button>
+        <button data-admin-tab="blog" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>✎</span><span class="admin-sidebar-label">Articles</span><b id="blog-count" class="ml-auto text-[10px] text-muted">0</b></button>
         <button data-admin-tab="services" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>⌘</span><span class="admin-sidebar-label">Services</span></button>
-        <button data-admin-tab="software" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>▦</span><span class="admin-sidebar-label">Software</span></button>
-        <button data-admin-tab="social" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>↗</span><span class="admin-sidebar-label">Social & contact</span></button>
-        <button data-admin-tab="analytics" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>◒</span><span class="admin-sidebar-label">Analytics</span></button>
+        <button data-admin-tab="software" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>▦</span><span class="admin-sidebar-label">Logiciels</span></button>
+        <button data-admin-tab="visuals" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>◉</span><span class="admin-sidebar-label">Visuels du site</span></button>
+        <button data-admin-tab="social" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>↗</span><span class="admin-sidebar-label">Réseaux et contact</span></button>
+        <button data-admin-tab="analytics" class="admin-nav-link w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left"><span>◒</span><span class="admin-sidebar-label">Statistiques</span></button>
       </nav>
     </aside>
     <main class="admin-workspace flex-1 min-w-0 p-8 overflow-y-auto">
     <div class="flex items-center justify-between mb-10">
       <div>
-        <p class="font-mono text-[10px] uppercase tracking-[.2em] text-accent-bright mb-2">Apex Meca Admin Studio</p>
-        <h1 class="font-display text-3xl">Good to see you, Haytam.</h1>
-        <p class="text-muted text-sm mt-1">Manage the studio system and public portfolio from one workspace.</p>
+        <p class="font-mono text-[10px] uppercase tracking-[.2em] text-accent-bright mb-2">Espace d’administration Apex Meca</p>
+        <h1 class="font-display text-3xl">Ravi de vous revoir, Haytam.</h1>
+        <p class="text-muted text-sm mt-1">Gérez le site et le portfolio public depuis un espace unique.</p>
       </div>
-      <button data-admin-tab="portfolio" class="hidden sm:inline-flex bg-ink text-void font-medium text-sm px-4 py-2.5 rounded-md hover:bg-accent-bright transition-colors">+ New portfolio item</button>
+      <button data-admin-tab="portfolio" class="hidden sm:inline-flex bg-ink text-void font-medium text-sm px-4 py-2.5 rounded-md hover:bg-accent-bright transition-colors">+ Ajouter un projet</button>
     </div>
 
     <div data-admin-panel="overview" class="admin-panel grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Total projects</span><span class="text-accent-bright">◈</span></div><strong id="overview-projects" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Published portfolio items</span></div>
-      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Active services</span><span class="text-accent-bright">⌘</span></div><strong id="overview-services" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Current capabilities</span></div>
-      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Software items</span><span class="text-accent-bright">▦</span></div><strong id="overview-software" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Tools in the stack</span></div>
-      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Messages</span><span class="text-accent-bright">✉</span></div><strong id="overview-messages" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Contact submissions</span></div>
-      <div class="sm:col-span-2 xl:col-span-4 glass rounded-lg p-5 border border-line flex flex-wrap items-center justify-between gap-4"><div><p class="text-xs font-mono text-muted">System status</p><p class="font-display text-lg mt-1"><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-2"></span>Supabase database connected</p></div><div class="flex gap-2"><button data-admin-tab="services" class="border border-line rounded-md px-3 py-2 text-sm text-muted hover:text-ink">Manage services</button><button data-admin-tab="analytics" class="border border-accent/50 rounded-md px-3 py-2 text-sm text-accent-bright">View analytics</button></div></div>
+      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Projets au total</span><span class="text-accent-bright">◈</span></div><strong id="overview-projects" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Projets publiés</span></div>
+      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Services actifs</span><span class="text-accent-bright">⌘</span></div><strong id="overview-services" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Prestations disponibles</span></div>
+      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Logiciels</span><span class="text-accent-bright">▦</span></div><strong id="overview-software" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Outils utilisés</span></div>
+      <div class="metric-card glass rounded-lg p-5 border border-line"><div class="flex justify-between items-start"><span class="text-xs font-mono text-muted">Messages</span><span class="text-accent-bright">✉</span></div><strong id="overview-messages" class="font-display text-3xl block mt-5">0</strong><span class="text-xs text-muted">Messages reçus</span></div>
+      <div class="sm:col-span-2 xl:col-span-4 glass rounded-lg p-5 border border-line flex flex-wrap items-center justify-between gap-4"><div><p class="text-xs font-mono text-muted">État du système</p><p class="font-display text-lg mt-1"><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-2"></span>Base de données Supabase connectée</p></div><div class="flex gap-2"><button data-admin-tab="services" class="border border-line rounded-md px-3 py-2 text-sm text-muted hover:text-ink">Gérer les services</button><button data-admin-tab="analytics" class="border border-accent/50 rounded-md px-3 py-2 text-sm text-accent-bright">Voir les statistiques</button></div></div>
+      <div class="sm:col-span-2 xl:col-span-4 glass rounded-lg p-5 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><p class="font-display text-lg">Convertir les contenus existants en français</p><p class="mt-1 text-sm text-muted">Traduit les projets, services, expériences, formations, articles, logiciels et coordonnées déjà enregistrés, puis enregistre le français comme contenu principal. Les textes sont transmis de mani?re sécurisée ? DeepL.</p><p id="translate-existing-status" class="mt-2 text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p></div><button id="translate-existing-content" type="button" class="min-h-11 shrink-0 rounded-md border border-accent-bright px-4 text-sm text-accent-bright hover:bg-accent-bright/10">Tout convertir en français</button></div>
     </div>
 
-    <nav id="admin-tabs" class="hidden flex-wrap gap-2 mb-8 border-b border-line pb-3" aria-label="Admin sections">
+    <nav id="admin-tabs" class="hidden flex-wrap gap-2 mb-8 border-b border-line pb-3" aria-label="Sections d?administration">
       <button data-admin-tab="portfolio" class="admin-tab active px-3 py-2 rounded-md border border-accent-bright text-accent-bright text-sm">Portfolio</button>
-      <button data-admin-tab="blog" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Articles / Blog</button>
+      <button data-admin-tab="blog" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Articles</button>
       <button data-admin-tab="services" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Services</button>
-      <button data-admin-tab="software" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Software</button>
-      <button data-admin-tab="social" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Social & contact</button>
-      <button data-admin-tab="analytics" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Analytics</button>
+      <button data-admin-tab="software" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Logiciels</button>
+      <button data-admin-tab="visuals" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Visuels du site</button>
+      <button data-admin-tab="social" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Réseaux et contact</button>
+      <button data-admin-tab="analytics" class="admin-tab px-3 py-2 rounded-md border border-line text-muted text-sm">Statistiques</button>
     </nav>
 
     <div data-admin-panel="portfolio" class="admin-panel hidden grid lg:grid-cols-[380px_1fr] gap-10">
       <form id="item-form" class="glass rounded-lg p-6 space-y-4 h-fit">
-        <h2 class="font-display text-lg mb-1">New item</h2>
+        <h2 class="font-display text-lg mb-1">Nouveau projet</h2>
         <input type="hidden" id="item-id" />
 
         <div>
-          <label for="item-title" class="block text-xs font-mono text-muted mb-2">Title</label>
+          <label for="item-title" class="block text-xs font-mono text-muted mb-2">Titre du projet</label>
           <input id="item-title" required class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
         </div>
 
         <div>
-          <label for="item-category" class="block text-xs font-mono text-muted mb-2">Category</label>
+          <label for="item-category" class="block text-xs font-mono text-muted mb-2">Catégorie</label>
           <select id="item-category" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink">
-            <option>3D Models</option>
-            <option>Surfacing</option>
-            <option>Sheet Metal</option>
-            <option>Videos</option>
-            <option>Documents</option>
+            <option value="3D Models">Modèles 3D</option>
+            <option value="Surfacing">Surfaces</option>
+            <option value="Sheet Metal">Tôlerie</option>
+            <option value="Videos">Vidéos</option>
+            <option value="Documents">Documents</option>
           </select>
         </div>
 
         <div>
-          <label for="item-primary-image-file" class="block text-xs font-mono text-muted mb-2">Primary high-resolution render (required)</label>
+          <label for="item-primary-image-file" class="block text-xs font-mono text-muted mb-2">Image principale haute résolution (obligatoire)</label>
           <input id="item-primary-image-file" type="file" accept="image/*" class="w-full text-sm text-muted cursor-pointer" />
-          <input id="item-primary-image-url" type="url" placeholder="Or paste a public image URL" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
+          <input id="item-primary-image-url" type="url" placeholder="Ou collez l’URL publique d’une image" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
         </div>
 
         <div>
-          <label for="item-gallery-files" class="block text-xs font-mono text-muted mb-2">Additional render images (optional)</label>
+          <label for="item-gallery-files" class="block text-xs font-mono text-muted mb-2">Images supplémentaires (facultatif)</label>
           <input id="item-gallery-files" type="file" multiple accept="image/*" class="w-full text-sm text-muted cursor-pointer" />
-          <textarea id="item-gallery-urls" rows="2" placeholder="Additional image URLs, one per line" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none resize-y text-ink"></textarea>
+          <textarea id="item-gallery-urls" rows="2" placeholder="URL des images supplémentaires, une par ligne" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none resize-y text-ink"></textarea>
         </div>
 
         <div>
-          <label for="item-model-file" class="block text-xs font-mono text-muted mb-2">3D model file (optional)</label>
+          <label for="item-model-file" class="block text-xs font-mono text-muted mb-2">Fichier de modèle 3D (facultatif)</label>
           <input id="item-model-file" type="file" accept=".stl,.glb,.gltf,.step,.stp,model/stl,model/gltf-binary,model/gltf+json" class="w-full text-sm text-muted cursor-pointer" />
-          <input id="item-model-3d-url" type="url" placeholder="Or paste a GLB, STL, or Sketchfab embed URL" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
-          <p class="text-xs text-muted mt-1">GLB, GLTF, and STL files open in the interactive viewer. STEP files can be linked to a hosted viewer.</p>
+          <input id="item-model-3d-url" type="url" placeholder="Ou collez une URL GLB, STL ou Sketchfab" class="mt-2 w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
+          <p class="text-xs text-muted mt-1">Les fichiers GLB, GLTF et STL s’ouvrent dans la visionneuse interactive. Les fichiers STEP peuvent renvoyer vers une visionneuse hébergée.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          <input id="item-client" placeholder="Client (optional)" class="admin-input" />
-          <input id="item-project-date" type="date" aria-label="Project date" class="admin-input" />
+          <input id="item-client" placeholder="Client (facultatif)" class="admin-input" />
+          <input id="item-project-date" type="date" aria-label="Date du projet" class="admin-input" />
         </div>
 
         <label class="flex items-center gap-3 rounded-md border border-line bg-elevated px-3 py-3 text-sm text-ink cursor-pointer">
           <input id="item-featured" type="checkbox" class="h-4 w-4 accent-sky-400" />
-          <span><strong class="block font-medium">Feature in portfolio</strong><small class="text-xs text-muted">Give this project a larger Bento-grid layout.</small></span>
+          <span><strong class="block font-medium" >Mettre en avant dans le portfolio</strong><small class="text-xs text-muted">Afficher ce projet dans un format plus grand.</small></span>
         </label>
 
         <div>
-          <label for="item-video-url" class="block text-xs font-mono text-muted mb-2">Video URL (optional)</label>
+          <label for="item-video-url" class="block text-xs font-mono text-muted mb-2">URL de la vidéo (facultatif)</label>
           <input id="item-video-url" placeholder="https://…" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none text-ink" />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          <input id="item-material" placeholder="Material" class="admin-input" />
-          <input id="item-software" placeholder="Software used" class="admin-input" />
-          <input id="item-manufacturing" placeholder="Manufacturing method" class="admin-input" />
-          <input id="item-file-type" placeholder="File type" class="admin-input" />
+          <input id="item-material" placeholder="Matériau" class="admin-input" />
+          <input id="item-software" placeholder="Logiciel utilisé" class="admin-input" />
+          <input id="item-manufacturing" placeholder="Méthode de fabrication" class="admin-input" />
+          <input id="item-file-type" placeholder="Type de fichier" class="admin-input" />
         </div>
 
         <div>
-          <label for="item-tags" class="block text-xs font-mono text-muted mb-2">Tech stack / tags</label>
-          <input id="item-tags" placeholder="SolidWorks, 3D Modeling, Machining" class="admin-input" />
+          <label for="item-tags" class="block text-xs font-mono text-muted mb-2">Technologies et mots-clés</label>
+          <input id="item-tags" placeholder="SolidWorks, mod?lisation 3D, usinage" class="admin-input" />
         </div>
 
         <div>
-          <label class="block text-xs font-mono text-muted mb-2" for="item-document-file">PDF attachment (optional)</label>
-          <div id="item-document-dropzone" class="rounded-lg border border-dashed border-line bg-elevated/50 px-5 py-6 text-center transition-colors" tabindex="0" role="button" aria-label="Choose a PDF file or drop it here">
+          <label class="block text-xs font-mono text-muted mb-2" for="item-document-file">Pièce jointe PDF (facultatif)</label>
+          <div id="item-document-dropzone" class="rounded-lg border border-dashed border-line bg-elevated/50 px-5 py-6 text-center transition-colors" tabindex="0" role="button" aria-label="Choisir un fichier PDF ou le d?poser ici">
             <input id="item-document-file" type="file" accept=".pdf,application/pdf" class="sr-only" aria-describedby="item-document-help item-document-status" />
             <span class="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-lg border border-line bg-elevated text-accent-bright" aria-hidden="true">PDF</span>
-            <p class="text-sm text-ink">Drop a PDF here, or <button id="item-document-browse" type="button" class="font-semibold text-accent-bright hover:underline">Browse / Parcourir</button></p>
-            <p id="item-document-help" class="mt-1 text-xs text-muted">PDF files up to 50 MB. Your file uploads when you save the project.</p>
+            <p class="text-sm text-ink">D?posez un PDF ici ou <button id="item-document-browse" type="button" class="font-semibold text-accent-bright hover:underline">Parcourir</button></p>
+            <p id="item-document-help" class="mt-1 text-xs text-muted">Fichiers PDF jusqu’à 50 Mo. Le fichier sera envoyé lors de l’enregistrement du projet.</p>
           </div>
           <div id="item-document-preview" class="mt-3 hidden items-center gap-3 rounded-lg border border-line bg-elevated p-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-void text-xs font-bold font-mono text-accent-bright" aria-hidden="true">PDF</span>
@@ -234,112 +248,158 @@
               <p id="item-document-size" class="mt-0.5 text-xs text-muted"></p>
             </div>
             <div class="flex shrink-0 gap-2">
-              <button id="item-document-replace" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-accent-bright hover:text-accent-bright">Replace PDF</button>
-              <button id="item-document-remove" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-red-400 hover:text-red-400">Remove</button>
+              <button id="item-document-replace" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-accent-bright hover:text-accent-bright">Remplacer le PDF</button>
+              <button id="item-document-remove" type="button" class="rounded-md border border-line px-3 py-2 text-xs text-muted transition-colors hover:border-red-400 hover:text-red-400">Retirer</button>
             </div>
           </div>
           <p id="item-document-status" class="sr-only" aria-live="polite"></p>
           <div class="mt-3">
-            <label for="item-document-url" class="mb-2 block text-xs text-muted">Or use an existing hosted PDF URL</label>
+            <label for="item-document-url" class="mb-2 block text-xs text-muted">Ou utilisez l’URL d’un PDF déjà h?berg?</label>
             <input id="item-document-url" type="url" placeholder="https://…" class="admin-input" />
           </div>
         </div>
 
+        <div>
+          <label for="item-attachments-files" class="mb-2 block text-xs font-mono text-muted">Fichiers téléchargeables supplémentaires (facultatif)</label>
+          <input id="item-attachments-files" type="file" multiple class="w-full text-sm text-muted cursor-pointer" />
+          <textarea id="item-attachments-urls" rows="3" placeholder="URL de fichiers existants/publics, une par ligne" class="admin-input mt-2"></textarea>
+          <p class="mt-1 text-xs text-muted">Joignez des fichiers STEP, GLB, ZIP, PDF ou tout autre format. Les URL existantes sont conservées lors de la modification.</p>
+        </div>
+
         <label class="flex items-center gap-3 rounded-md border border-line bg-elevated px-3 py-3 text-sm text-ink cursor-pointer">
           <input id="item-allow-download" type="checkbox" class="h-4 w-4 accent-sky-400" />
-          <span><strong class="block font-medium">Enable Public File Downloads</strong><small class="text-xs text-muted">Allow visitors to download the CAD or specification file.</small></span>
+          <span><strong class="block font-medium" >Autoriser le téléchargement public des fichiers</strong><small class="text-xs text-muted">Autoriser les visiteurs à télécharger le fichier CAO ou les spécifications.</small></span>
         </label>
 
         <div>
-          <label for="item-description" class="block text-xs font-mono text-muted mb-2">Description</label>
+          <label for="item-description" class="block text-xs font-mono text-muted mb-2">Description du projet</label>
           <textarea id="item-description" rows="4" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm focus:border-accent-bright outline-none resize-none text-ink"></textarea>
         </div>
 
         <div class="flex gap-3 pt-2">
           <button type="submit" id="item-submit-btn" class="flex-1 bg-ink text-void font-medium text-sm py-2.5 rounded-md hover:bg-accent-bright transition-colors cursor-pointer">
-            Save item
+            Enregistrer le projet
           </button>
           <button type="button" id="item-cancel-btn" class="hidden px-4 py-2.5 rounded-md border border-line text-sm text-muted hover:text-ink cursor-pointer">
-            Cancel
+            Annuler
           </button>
         </div>
         <p id="item-status" class="text-sm min-h-[1.25rem]"></p>
       </form>
 
       <div>
-        <div class="flex flex-wrap gap-2 mb-4"><input id="portfolio-search" placeholder="Search projects..." class="admin-input max-w-sm" /><select id="portfolio-filter" class="admin-input max-w-[170px]"><option value="">All categories</option><option>3D Models</option><option>Surfacing</option><option>Sheet Metal</option><option>Videos</option><option>Documents</option></select></div><div id="admin-items-list" class="grid sm:grid-cols-2 gap-4"></div>
+        <div class="flex flex-wrap gap-2 mb-4"><input id="portfolio-search" placeholder="Rechercher un projet" class="admin-input max-w-sm" /><select id="portfolio-filter" class="admin-input max-w-[170px]"><option value="">Toutes les cat?gories</option><option value="3D Models">Modèles 3D</option><option value="Surfacing">Surfaces</option><option value="Sheet Metal">Tôlerie</option><option value="Videos">Vidéos</option><option value="Documents">Documents</option></select></div><div id="admin-items-list" class="grid sm:grid-cols-2 gap-4"></div>
       </div>
     </div>
 
     <div data-admin-panel="blog" class="admin-panel hidden grid lg:grid-cols-[380px_1fr] gap-10">
       <form id="blog-form" class="glass rounded-lg p-6 space-y-4 h-fit">
-        <h2 class="font-display text-lg">Blog article</h2>
+        <h2 class="font-display text-lg">Article de blog</h2>
         <input type="hidden" id="blog-id" />
-        <input id="blog-title" required placeholder="Article title" class="admin-input" />
-        <input id="blog-slug" required placeholder="url-slug" class="admin-input" />
+        <input id="blog-title" required placeholder="Titre de l’article" class="admin-input" />
+        <input id="blog-slug" required placeholder="identifiant-url" class="admin-input" />
         <input id="blog-date" type="date" required class="admin-input" />
-        <input id="blog-tags" placeholder="Tags, comma separated" class="admin-input" />
-        <textarea id="blog-excerpt" rows="3" placeholder="Excerpt / description" class="admin-input"></textarea>
-        <input id="blog-cover-image" placeholder="Cover image URL" class="admin-input" />
-        <textarea id="blog-content" rows="12" required placeholder="Markdown content" class="admin-input"></textarea>
-        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save article</button><button type="button" id="blog-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div>
+        <input id="blog-tags" placeholder="Mots-cl?s, séparés par des virgules" class="admin-input" />
+        <textarea id="blog-excerpt" rows="3" placeholder="Résumé / description" class="admin-input"></textarea>
+        <input id="blog-cover-image" placeholder="URL de l?image de couverture" class="admin-input" />
+        <textarea id="blog-content" rows="12" required placeholder="Contenu Markdown en français" class="admin-input"></textarea>
+
+        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer l’article</button><button type="button" id="blog-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div>
         <p id="blog-status" class="text-sm min-h-[1.25rem]"></p>
       </form>
-      <div><input id="blog-search" placeholder="Search articles..." class="admin-input mb-3" /><div id="admin-blog-list" class="space-y-3"></div></div>
+      <div><input id="blog-search" placeholder="Rechercher un article" class="admin-input mb-3" /><div id="admin-blog-list" class="space-y-3"></div></div>
     </div>
 
     <div data-admin-panel="services" class="admin-panel hidden grid lg:grid-cols-[380px_1fr] gap-10">
-      <form id="service-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Services & specializations</h2><input type="hidden" id="service-id" />
-        <input id="service-code" required placeholder="CAD" class="admin-input" /><input id="service-title" required placeholder="Service title" class="admin-input" /><textarea id="service-description" rows="3" placeholder="Description" class="admin-input"></textarea><input id="service-tags" placeholder="Tags, comma separated" class="admin-input" /><select id="service-status" class="admin-input"><option value="active">Active</option><option value="soon">Coming soon</option></select><input id="service-order" type="number" value="0" placeholder="Order" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save service</button><button type="button" id="service-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div><p id="service-status-message" class="text-sm min-h-[1.25rem]"></p>
-      </form><div><input id="services-search" placeholder="Search services..." class="admin-input mb-3" /><div id="admin-services-list" class="grid sm:grid-cols-2 gap-4"></div></div>
+      <form id="service-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Services et spécialisations</h2><input type="hidden" id="service-id" />
+        <input id="service-code" required placeholder="CAD" class="admin-input" /><input id="service-title" required placeholder="Nom du service" class="admin-input" /><textarea id="service-description" rows="3" placeholder="Description en français" class="admin-input"></textarea><input id="service-tags" placeholder="Mots-cl?s, séparés par des virgules" class="admin-input" />
+
+        <select id="service-status" class="admin-input"><option value="active">Actif</option><option value="soon">Bientôt disponible</option></select><input id="service-order" type="number" value="0" placeholder="Ordre d’affichage" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer le service</button><button type="button" id="service-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div><p id="service-status-message" class="text-sm min-h-[1.25rem]"></p>
+      </form><div><input id="services-search" placeholder="Rechercher un service" class="admin-input mb-3" /><div id="admin-services-list" class="grid sm:grid-cols-2 gap-4"></div></div>
     </div>
 
     <div data-admin-panel="software" class="admin-panel hidden grid lg:grid-cols-[380px_1fr] gap-10">
-      <form id="software-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Software stack & toolset</h2><input type="hidden" id="software-id" /><input id="software-name" required placeholder="SolidWorks" class="admin-input" /><input id="software-logo" placeholder="Icon URL" class="admin-input" /><select id="software-status" class="admin-input"><option value="active">Active</option><option value="soon">Coming soon</option></select><input id="software-order" type="number" value="0" placeholder="Order" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save software</button><button type="button" id="software-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div><p id="software-status-message" class="text-sm min-h-[1.25rem]"></p></form><div><input id="software-search" placeholder="Search software..." class="admin-input mb-3" /><div id="admin-software-list" class="grid sm:grid-cols-2 gap-4"></div></div>
+      <form id="software-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Logiciels et outils</h2><input type="hidden" id="software-id" /><input id="software-name" required placeholder="SolidWorks" class="admin-input" /><input id="software-logo" placeholder="URL du logo" class="admin-input" /><input id="software-name-fr" placeholder="French name (optional)" class="admin-input" /><select id="software-status" class="admin-input"><option value="active">Actif</option><option value="soon">Bientôt disponible</option></select><input id="software-order" type="number" value="0" placeholder="Ordre d’affichage" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer le logiciel</button><button type="button" id="software-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div><p id="software-status-message" class="text-sm min-h-[1.25rem]"></p></form><div><input id="software-search" placeholder="Rechercher un logiciel" class="admin-input mb-3" /><div id="admin-software-list" class="grid sm:grid-cols-2 gap-4"></div></div>
+    </div>
+
+    <div data-admin-panel="visuals" class="admin-panel hidden max-w-3xl">
+      <form id="hero-model-form" class="glass rounded-lg p-5 sm:p-7 space-y-5">
+        <div>
+          <p class="font-mono text-xs uppercase tracking-widest text-accent-bright">Scène 3D de la page d’accueil</p>
+          <h2 class="font-display text-xl mt-2">Mod?le flottant actif</h2>
+          <p class="text-sm text-muted mt-2">Choisissez un modèle GLB associé ? un projet, envoyez un fichier GLB ou collez l’URL hébergée d’un modèle GLB/GLTF. La modification apparaîtra sur la page d’accueil après l’enregistrement.</p>
+        </div>
+        <div>
+          <label for="hero-model-project" class="block text-xs font-mono text-muted mb-2">Mod?le du projet</label>
+          <select id="hero-model-project" class="admin-input">
+            <option value="">Utiliser le modèle fourni par défaut</option>
+          </select>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label for="hero-model-file" class="block text-xs font-mono text-muted mb-2">Envoyer un fichier GLB autonome (facultatif)</label>
+            <input id="hero-model-file" type="file" accept=".glb,model/gltf-binary" class="w-full text-sm text-muted cursor-pointer" />
+          </div>
+          <div>
+            <label for="hero-model-url" class="block text-xs font-mono text-muted mb-2">Ou URL hébergée GLB / GLTF</label>
+            <input id="hero-model-url" type="url" placeholder="https://…" class="admin-input" />
+          </div>
+        </div>
+        <div class="flex flex-col-reverse sm:flex-row gap-3">
+          <button type="button" id="hero-model-reset" class="min-h-11 rounded-md border border-line px-4 text-sm text-muted hover:text-ink">Utiliser le modèle par défaut</button>
+          <button type="submit" class="min-h-11 flex-1 rounded-md bg-ink px-4 text-sm font-medium text-void hover:bg-accent-bright">Enregistrer le modèle actif</button>
+        </div>
+        <p id="hero-model-status" class="text-sm min-h-[1.25rem]" role="status" aria-live="polite"></p>
+      </form>
     </div>
 
     <div data-admin-panel="social" class="admin-panel hidden grid lg:grid-cols-[380px_1fr] gap-10">
-      <form id="social-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Social & contact links</h2><input type="hidden" id="social-id" /><input id="social-slug" required placeholder="email" class="admin-input" /><input id="social-label" required placeholder="Email" class="admin-input" /><input id="social-url" placeholder="URL" class="admin-input" /><textarea id="social-subtext" rows="3" placeholder="Contact subtext" class="admin-input"></textarea><input id="social-order" type="number" value="0" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save link</button><button type="button" id="social-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div><p id="social-status-message" class="text-sm min-h-[1.25rem]"></p></form><div id="admin-social-list" class="space-y-3"></div>
+      <form id="social-form" class="glass rounded-lg p-6 space-y-4 h-fit"><h2 class="font-display text-lg">Réseaux sociaux et coordonnées</h2><input type="hidden" id="social-id" /><input id="social-slug" required placeholder="e-mail" class="admin-input" /><input id="social-label" required placeholder="E-mail" class="admin-input" /><input id="social-url" placeholder="URL du lien" class="admin-input" /><textarea id="social-subtext" rows="3" placeholder="Texte de contact en français" class="admin-input"></textarea><input id="social-order" type="number" value="0" class="admin-input" /><div class="flex gap-3"><button class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer le lien</button><button type="button" id="social-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div><p id="social-status-message" class="text-sm min-h-[1.25rem]"></p></form><div id="admin-social-list" class="space-y-3"></div>
     </div>
 
-    <div data-admin-panel="analytics" class="admin-panel hidden"><div class="grid sm:grid-cols-3 gap-4"><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Page views</p><p id="analytics-views" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-views-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Interactive clicks</p><p id="analytics-clicks" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-clicks-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Contact submissions</p><p id="analytics-contacts" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-contacts-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div></div><div id="analytics-breakdown" class="glass rounded-lg p-5 mt-5 text-sm text-muted"></div><div class="glass rounded-lg p-5 mt-5"><div class="flex items-center justify-between gap-3"><h2 class="font-display text-lg">Contact messages</h2><input id="messages-search" placeholder="Search messages..." class="admin-input max-w-xs" /></div><div id="admin-messages-list" class="space-y-3 mt-4"></div></div></div>
+    <div data-admin-panel="analytics" class="admin-panel hidden"><div class="grid sm:grid-cols-3 gap-4"><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Pages vues</p><p id="analytics-views" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-views-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Clics interactifs</p><p id="analytics-clicks" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-clicks-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div><div class="metric-card glass rounded-lg p-5"><p class="text-xs text-muted font-mono">Messages de contact</p><p id="analytics-contacts" class="font-display text-3xl mt-2">0</p><div class="h-1.5 rounded-full bg-line mt-4"><i id="analytics-contacts-bar" class="block h-full rounded-full bg-accent-bright" style="width:0%"></i></div></div></div><div id="analytics-breakdown" class="glass rounded-lg p-5 mt-5 text-sm text-muted"></div><div class="glass rounded-lg p-5 mt-5"><div class="flex items-center justify-between gap-3"><h2 class="font-display text-lg">Messages reçus</h2><input id="messages-search" placeholder="Rechercher un message" class="admin-input max-w-xs" /></div><div id="admin-messages-list" class="space-y-3 mt-4"></div></div></div>
 
     <div data-admin-panel="portfolio" class="admin-panel hidden grid lg:grid-cols-2 gap-10 mt-14">
       <form id="experience-form" class="glass rounded-lg p-6 space-y-4 h-fit">
-        <h2 class="font-display text-lg">Experience & education</h2>
+        <h2 id="experience-form-heading" class="font-display text-lg">Ajouter une expérience ou une formation</h2>
         <input type="hidden" id="experience-id" />
-        <input id="experience-year" required placeholder="2025 - Present" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
-        <input id="experience-title" required placeholder="Role, company or qualification" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
+        <input id="experience-year" required placeholder="Période (ex. 2024–2025)" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
+        <input id="experience-title" required placeholder="Poste, entreprise ou diplôme" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
         <select id="experience-type" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink">
-          <option value="experience">Professional experience</option>
-          <option value="internship">Internship</option>
-          <option value="education">Education</option>
-          <option value="qualification">Qualification</option>
+          <option value="experience">Exp?rience professionnelle</option>
+          <option value="internship">Stage</option>
+          <option value="education">Formation</option>
+          <option value="qualification">Certification</option>
         </select>
-        <textarea id="experience-description" rows="3" placeholder="Responsibilities, grade or details" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink"></textarea>
-        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save experience</button><button type="button" id="experience-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div>
+        <textarea id="experience-description" rows="3" placeholder="Missions, note ou détails" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink"></textarea>
+
+        <label for="experience-order" class="block text-xs font-mono text-muted">Ordre de tri (les nombres les plus élevés apparaissent en premier)</label>
+        <input id="experience-order" type="number" step="1" required value="10" class="admin-input" />
+        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer l?expérience<button type="button" id="experience-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div>
         <p id="experience-status" class="text-sm min-h-[1.25rem]"></p>
       </form>
-      <div><input id="experience-search" placeholder="Search experience..." class="admin-input mb-3" /><div id="admin-experience-list" class="space-y-3"></div></div>
+      <div><div class="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 class="font-display text-lg">Exp?riences et formations</h3><button id="experience-add-new" type="button" class="min-h-11 rounded-md border border-accent-bright px-4 text-sm text-accent-bright">Ajouter une expérience ou une formation</button></div><input id="experience-search" placeholder="Rechercher une expérience?" class="admin-input mb-3" /><div id="admin-experience-list" class="space-y-3"></div></div>
     </div>
 
     <div data-admin-panel="portfolio" class="admin-panel hidden grid lg:grid-cols-2 gap-10 mt-10">
       <form id="skill-form" class="glass rounded-lg p-6 space-y-4 h-fit">
-        <h2 class="font-display text-lg">Technical skills & software</h2>
+        <h2 class="font-display text-lg">Comp?tences techniques et logiciels</h2>
         <input type="hidden" id="skill-id" />
         <input id="skill-name" required placeholder="SolidWorks" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
-        <input id="skill-category" required placeholder="CAD / CAM / software" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
-        <input id="skill-logo-url" placeholder="Logo URL (optional)" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
-        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Save skill</button><button type="button" id="skill-cancel" class="hidden px-4 border border-line rounded-md text-sm">Cancel</button></div>
+        <input id="skill-category" required placeholder="CAO / FAO / logiciel" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
+        <input id="skill-logo-url" placeholder="URL du logo (facultatif)" class="w-full bg-elevated border border-line rounded-md px-4 py-2.5 text-sm text-ink" />
+
+
+        <div class="flex gap-3"><button type="submit" class="flex-1 bg-ink text-void py-2.5 rounded-md text-sm">Enregistrer la comp?tence</button><button type="button" id="skill-cancel" class="hidden px-4 border border-line rounded-md text-sm">Annuler</button></div>
         <p id="skill-status" class="text-sm min-h-[1.25rem]"></p>
       </form>
-      <div><input id="skills-search" placeholder="Search skills..." class="admin-input mb-3" /><div id="admin-skills-list" class="grid sm:grid-cols-2 gap-3"></div></div>
+      <div><input id="skills-search" placeholder="Rechercher une compétence" class="admin-input mb-3" /><div id="admin-skills-list" class="grid sm:grid-cols-2 gap-3"></div></div>
     </div>
     </main>
   </section>
 
   <div id="admin-toast" class="hidden fixed right-5 bottom-5 z-50 glass rounded-md px-4 py-3 text-sm shadow-2xl"></div>
-  <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-5"><div class="glass rounded-lg p-6 max-w-sm w-full"><p class="text-xs font-mono text-accent-bright uppercase tracking-widest">Confirm action</p><h2 class="font-display text-xl mt-2">Delete this record?</h2><p class="text-sm text-muted mt-2">This change will be applied immediately and cannot be undone.</p><div class="flex gap-3 mt-6"><button id="delete-cancel" class="flex-1 border border-line rounded-md py-2.5 text-sm">Cancel</button><button id="delete-confirm" class="flex-1 bg-red-500/90 text-white rounded-md py-2.5 text-sm">Delete</button></div></div></div>
+  <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-5"><div class="glass rounded-lg p-6 max-w-sm w-full"><p class="text-xs font-mono text-accent-bright uppercase tracking-widest">Confirmer l’action</p><h2 class="font-display text-xl mt-2">Supprimer cet élément ?</h2><p class="text-sm text-muted mt-2">Cette modification sera immédiate et irréversible.</p><div class="flex gap-3 mt-6"><button id="delete-cancel" class="flex-1 border border-line rounded-md py-2.5 text-sm">Annuler</button><button id="delete-confirm" class="flex-1 bg-red-500/90 text-white rounded-md py-2.5 text-sm">Supprimer</button></div></div></div>
 
 </body>
 </html>

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabaseClient.js';
 import { getLocalizedContent, PORTFOLIO_CATEGORIES } from '../data/content.js';
+import { localizeFields } from '../lib/localization.js';
 import occtWasmUrl from 'occt-import-js/dist/occt-import-js.wasm?url';
 
 export const ASSEMBLY_MODEL_PATH = '/models/my-assembly.glb';
@@ -13,6 +14,9 @@ const state = {
   index: 0,
   lastFocused: null,
   lightboxZoomed: false,
+  activeItemId: null,
+  scrollLock: null,
+  smoothScroll: null,
 };
 
 const viewers = { modal: new Set() };
@@ -101,6 +105,38 @@ function documentName(url) {
   }
 }
 
+function normalizeAttachments(value) {
+  let attachments = value;
+  if (typeof attachments === 'string') {
+    try { attachments = JSON.parse(attachments); } catch { attachments = attachments.split(/[\n,]+/); }
+  }
+  if (!Array.isArray(attachments)) attachments = attachments == null ? [] : [attachments];
+  return attachments.map((entry) => {
+    const url = safeUrl(typeof entry === 'string' ? entry : entry?.url);
+    if (!url) return null;
+    let name = typeof entry === 'object' && entry.name ? str(entry.name) : '';
+    if (!name) name = documentName(url);
+    return { url, name };
+  }).filter(Boolean);
+}
+
+function getDownloadFiles(item) {
+  if (!item.allow_download) return [];
+  const files = [];
+  const add = (url, name) => {
+    const safe = safeUrl(url);
+    if (!safe || files.some((file) => file.url === safe)) return;
+    files.push({ url: safe, name: str(name) || documentName(safe) });
+  };
+  add(item.document_url, item.document_url ? documentName(item.document_url) : '');
+  const modelUrl = item.model_3d_url || item.model_url;
+  if (modelUrl && isModelFile(modelUrl)) add(modelUrl, documentName(modelUrl));
+  normalizeAttachments(item.attachments).forEach(({ url, name }) => add(url, name));
+  normalizeAttachments(item.file_urls).forEach(({ url, name }) => add(url, name));
+  if (item.file_url) add(item.file_url, item.file_name || documentName(item.file_url));
+  return files;
+}
+
 /* ====================================================================== */
 /* Styles (Sketchfab Inspired UI)                                         */
 /* ====================================================================== */
@@ -141,6 +177,8 @@ const MODAL_STYLES = `
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .pf-backdrop.hidden {
@@ -156,6 +194,7 @@ const MODAL_STYLES = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
@@ -238,8 +277,9 @@ const MODAL_STYLES = `
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 0.85fr);
-  overflow: auto;
+  overflow: hidden;
 }
 
 .pf-stage {
@@ -247,11 +287,23 @@ const MODAL_STYLES = `
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 28rem;
+  min-height: 0;
   height: 100%;
-  max-height: 72dvh;
+  max-height: 100%;
   background: var(--pf-stage-bg);
   overflow: hidden;
+}
+
+.pf-stage--model {
+  border: 0;
+  background: transparent;
+}
+
+.pf-panel[data-panel="model"],
+.pf-panel[data-panel="model"] .model-modal-preview {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .pf-panel { position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; }
@@ -278,10 +330,15 @@ const MODAL_STYLES = `
 .pf-tab[aria-selected="true"] { background: var(--pf-accent); color: var(--pf-accent-ink); font-weight: 600; }
 
 .pf-content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
   background: var(--pf-surface);
   padding: 1.5rem;
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
@@ -331,20 +388,28 @@ const MODAL_STYLES = `
 .pf-document-link { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; border: 1px solid var(--pf-line); border-radius: 0.5rem; padding: 0.4rem 0.7rem; color: var(--pf-ink); font-size: 0.75rem; text-decoration: none; transition: background .18s, border-color .18s; }
 .pf-document-link:hover { border-color: var(--pf-accent); background: var(--pf-surface); }
 .pf-model-download { align-self: flex-start; }
+.pf-download-menu { display: grid; gap: .75rem; border: 1px solid var(--pf-line); border-radius: .75rem; background: var(--pf-elevated); padding: .85rem; }
+.pf-download-list { display: grid; gap: .35rem; max-height: 12rem; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pf-download-option { display: flex; min-height: 2.75rem; align-items: center; gap: .65rem; overflow-wrap: anywhere; border-radius: .4rem; padding: .35rem; color: var(--pf-ink); font-size: .8rem; }
+.pf-download-option input, .pf-download-select-all input { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; accent-color: var(--pf-accent); }
+.pf-download-select-all { display: flex; min-height: 2.75rem; align-items: center; gap: .65rem; color: var(--pf-ink); font-size: .8rem; font-weight: 600; }
+.pf-download-status { min-height: 1.25rem; color: var(--pf-muted); font-size: .75rem; }
+.pf-download-status[data-kind="error"] { color: #ef4444; }
+.pf-document-preview { display: inline-flex; min-height: 2.75rem; align-items: center; border: 1px solid var(--pf-line); border-radius: .5rem; padding: .4rem .7rem; color: var(--pf-ink); font-size: .75rem; text-decoration: none; }
 .pf-scope :focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 
 @media (max-width: 760px) {
-  .pf-dialog { width: min(96vw, 42rem); height: min(94dvh, 58rem); }
-  .pf-body { display: flex; flex-direction: column; overflow-y: auto; }
-  .pf-stage { flex: 0 0 auto; height: clamp(20rem, 52dvh, 32rem); min-height: 20rem; max-height: none; }
-  .pf-content { overflow: visible; border-left: 0; border-top: 1px solid var(--pf-line); padding: 1.1rem; }
+  .pf-dialog { width: min(96vw, 46rem); height: min(94dvh, 58rem); }
+  .pf-body { display: flex; flex-direction: column; overflow: hidden; }
+  .pf-stage { flex: 0 0 clamp(15rem, 38dvh, 23rem); height: auto; min-height: 0; max-height: none; }
+  .pf-content { flex: 1 1 0; height: auto; max-height: 100%; overflow-y: auto; border-left: 0; border-top: 1px solid var(--pf-line); padding: 1.25rem clamp(1rem, 4vw, 1.75rem); }
 }
 
 @media (max-width: 480px) {
   .pf-backdrop { padding: 0.45rem; }
   .pf-dialog { width: 100%; height: min(96dvh, 58rem); border-radius: 0.75rem; }
   .pf-head { padding: 0.85rem 1rem !important; }
-  .pf-stage { height: 48dvh; min-height: 17rem; }
+  .pf-stage { flex-basis: clamp(13rem, 32dvh, 18rem); height: auto; min-height: 0; }
   .pf-gallery { padding: 0.5rem; gap: 0.5rem; }
   .pf-thumbnail { flex-basis: 3.75rem; height: 3rem; }
   .pf-content { gap: 1rem; }
@@ -366,29 +431,32 @@ function ensureStyles() {
 const PLACEHOLDER_ITEMS = [
   {
     id: 'placeholder-1',
-    title: 'Guitar',
+    title: 'Guitare',
     category: '3D Models',
     image_url: '',
-    description: 'Precision CAD model inspired by SolidWorks design.',
+    description: 'Modèle CAO de précision inspiré d’une conception SolidWorks.',
   },
   {
     id: 'placeholder-2',
     title: 'Assemblage',
     category: '3D Models',
     image_url: '',
-    description: 'Mechanical part component.',
+    description: 'Composant mécanique.',
   },
 ];
 
-function cardTemplate(item, translations) {
+function cardTemplate(item, translations, locale) {
+  const localizedItem = localizeFields(item, locale, ['title', 'description', 'material', 'software', 'manufacturing_method', 'file_type', 'tags']);
   const modelUrl = safeUrl(item.model_3d_url || item.model_url);
   const documentUrl = safeUrl(item.document_url);
   const videoUrl = safeUrl(item.video_url);
   const imageUrl = safeUrl(item.primary_image_url || item.image_url || item.image_urls?.[0]);
   const isModel = Boolean(modelUrl) || item.media_type === 'model';
-  const description = str(item.description) || str(item.details) || str(item.overview);
+  const title = str(localizedItem.title);
+  const description = str(localizedItem.description) || str(item.details) || str(item.overview);
   const gallery = normalizeImageList(item.gallery_images || item.image_urls || item.gallery_urls);
-  const tags = normalizeTags(item.tags);
+  const tags = normalizeTags(localizedItem.tags);
+  const downloadFiles = getDownloadFiles(item);
 
   const categoryLabels = {
     All: translations.portfolio.all,
@@ -400,11 +468,11 @@ function cardTemplate(item, translations) {
   };
 
   const media = imageUrl
-    ? `<img src="${esc(imageUrl)}" alt="${esc(item.title)}" loading="lazy" decoding="async" data-card-image class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />`
-    : `<div class="portfolio-placeholder w-full h-full text-muted"><span class="font-mono text-xs uppercase">${esc(categoryLabels[item.category] || item.category)}</span><span class="text-xs">Preview unavailable</span></div>`;
+    ? `<img src="${esc(imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" data-card-image class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />`
+    : `<div class="portfolio-placeholder w-full h-full text-muted"><span class="font-mono text-xs uppercase">${esc(categoryLabels[item.category] || item.category)}</span><span class="text-xs">Aperçu indisponible</span></div>`;
   const date = item.project_date || item.created_at;
   const dateLabel = date && !Number.isNaN(new Date(date).getTime())
-    ? new Date(date).toLocaleDateString(document.documentElement.lang || 'en', { year: 'numeric', month: 'short' })
+    ? new Date(date).toLocaleDateString('fr-FR', { year: 'numeric', month: 'short' })
     : '';
   const cardTags = [...new Set([item.category, ...tags].filter(Boolean))];
   const allGalleryImages = [...new Set([imageUrl, ...gallery].filter(Boolean))];
@@ -414,7 +482,7 @@ function cardTemplate(item, translations) {
     <article
       class="portfolio-card ${featured ? 'featured' : ''} bg-surface border border-line rounded-lg overflow-hidden group cursor-pointer transition-all hover:border-accent/50"
       data-id="${esc(item.id)}"
-      data-title="${esc(item.title)}"
+      data-title="${esc(title)}"
       data-category="${esc(item.category)}"
       data-category-label="${esc(categoryLabels[item.category] || item.category)}"
       data-image="${esc(imageUrl)}"
@@ -423,25 +491,26 @@ function cardTemplate(item, translations) {
       data-model="${esc(modelUrl)}"
       data-document="${esc(documentUrl)}"
       data-description="${esc(encodeURIComponent(description))}"
-      data-tags="${esc((item.tags || []).filter(Boolean).join('|'))}"
-      data-material="${esc(str(item.material))}"
-      data-software="${esc(str(item.software))}"
-      data-manufacturing="${esc(str(item.manufacturing_method))}"
-      data-file-type="${esc(str(item.file_type))}"
+      data-tags="${esc(tags.join('|'))}"
+      data-material="${esc(str(localizedItem.material))}"
+      data-software="${esc(str(localizedItem.software))}"
+      data-manufacturing="${esc(str(localizedItem.manufacturing_method))}"
+      data-file-type="${esc(str(localizedItem.file_type))}"
       data-allow-download="${item.allow_download === true}"
       data-gallery="${esc(encodeURIComponent(JSON.stringify(allGalleryImages)))}"
+      data-files="${esc(encodeURIComponent(JSON.stringify(downloadFiles)))}"
     >
       <div class="portfolio-media bg-elevated">
         ${media}
       </div>
       <div class="p-4">
         <div class="flex items-start justify-between gap-3">
-          <h3 class="text-base font-semibold text-ink line-clamp-2">${esc(item.title)}</h3>
+          <h3 class="text-base font-semibold text-ink line-clamp-2">${esc(title)}</h3>
           ${dateLabel ? `<time class="shrink-0 font-mono text-[10px] text-muted">${esc(dateLabel)}</time>` : ''}
         </div>
         ${description ? `<p class="mt-2 text-sm text-muted line-clamp-2">${esc(description)}</p>` : ''}
         ${cardTags.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${cardTags.map((tag) => `<span class="rounded border border-line px-2 py-1 font-mono text-[10px] text-muted">${esc(tag)}</span>`).join('')}</div>` : ''}
-        <button type="button" data-open-project class="mt-4 inline-flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-xs font-semibold text-void transition-colors hover:bg-accent-bright">${isModel ? 'View 3D Model' : 'View project'}<span aria-hidden="true">→</span></button>
+        <button type="button" data-open-project class="mt-4 inline-flex items-center gap-2 rounded-md bg-ink px-3 py-2 text-xs font-semibold text-void transition-colors hover:bg-accent-bright">${isModel ? translations.project.view3d : translations.project.viewProject}<span aria-hidden="true">→</span></button>
       </div>
     </article>
   `;
@@ -466,7 +535,7 @@ function normalizeImageList(images) {
   return images.map(safeUrl).filter(Boolean);
 }
 
-function readCard(card) {
+function readCard(card, projectTranslations) {
   const data = card.dataset;
   let description = '';
   try { description = decodeURIComponent(data.description || ''); } catch { description = data.description || ''; }
@@ -474,6 +543,8 @@ function readCard(card) {
   let gallery = [];
   try { gallery = JSON.parse(decodeURIComponent(data.gallery || '[]')); } catch { gallery = []; }
   gallery = (Array.isArray(gallery) ? gallery : []).map(safeUrl).filter(Boolean);
+  let downloadFiles = [];
+  try { downloadFiles = JSON.parse(decodeURIComponent(data.files || '[]')); } catch { downloadFiles = []; }
   const image = safeUrl(data.image);
   if (!gallery.length && image) gallery = [image];
 
@@ -487,11 +558,15 @@ function readCard(card) {
     videoUrl: safeUrl(data.video),
     tags: str(data.tags) ? data.tags.split('|').filter(Boolean) : [],
     allowDownload: data.allowDownload === 'true',
+    downloadFiles: Array.isArray(downloadFiles) ? downloadFiles.map((file) => ({
+      url: safeUrl(file.url),
+      name: str(file.name) || documentName(file.url || ''),
+    })).filter((file) => file.url) : [],
     metadata: [
-      ['Material', str(data.material)],
-      ['Software', str(data.software)],
-      ['Manufacturing', str(data.manufacturing)],
-      ['File type', str(data.fileType)],
+      [projectTranslations.material, str(data.material)],
+      [projectTranslations.software, str(data.software)],
+      [projectTranslations.manufacturing, str(data.manufacturing)],
+      [projectTranslations.fileType, str(data.fileType)],
     ].filter(([, value]) => value),
   };
 }
@@ -734,14 +809,14 @@ async function mountModelPreview(element, owner = 'modal') {
 /* Panels                                                                 */
 /* ====================================================================== */
 
-function buildPanels(item) {
+function buildPanels(item, projectTranslations) {
   const panels = [];
   const youtubeUrl = toYouTubeEmbedUrl(item.videoUrl);
 
   if (item.modelUrl) {
     panels.push({
       key: 'model',
-      label: '3D viewer',
+      label: projectTranslations.view3d,
       html: isExternalEmbedUrl(item.modelUrl)
         ? `<iframe data-src="${esc(item.modelUrl)}" title="${esc(item.title)}" loading="lazy" allowfullscreen></iframe>`
         : `<div class="model-modal-preview w-full h-full" data-model-url="${esc(item.modelUrl)}"></div>`,
@@ -754,13 +829,13 @@ function buildPanels(item) {
       label: `Images (${item.gallery.length})`,
       html: `<div class="pf-gallery">
           <div class="pf-gallery-main-wrap">
-            <button type="button" data-open-lightbox class="pf-gallery-main" aria-label="Open image 1 in full screen">
+            <button type="button" data-open-lightbox class="pf-gallery-main" aria-label="Ouvrir l’image 1 en plein écran">
               <img data-gallery-image src="${esc(item.gallery[0])}" alt="${esc(item.title)} — image 1 of ${item.gallery.length}" decoding="async" fetchpriority="high" />
-              <span class="pf-gallery-zoom" aria-hidden="true">⌕ &nbsp; View full size</span>
+              <span class="pf-gallery-zoom" aria-hidden="true">⌕ &nbsp; Voir en grand</span>
             </button>
-            ${item.gallery.length > 1 ? `<button type="button" data-gallery-prev class="gallery-control gallery-control--prev" aria-label="Previous image">‹</button><button type="button" data-gallery-next class="gallery-control gallery-control--next" aria-label="Next image">›</button><span data-gallery-count class="absolute right-5 top-5 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">1 / ${item.gallery.length}</span>` : ''}
+            ${item.gallery.length > 1 ? `<button type="button" data-gallery-prev class="gallery-control gallery-control--prev" aria-label="Image précédente">‹</button><button type="button" data-gallery-next class="gallery-control gallery-control--next" aria-label="Image suivante">›</button><span data-gallery-count class="absolute right-5 top-5 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">1 / ${item.gallery.length}</span>` : ''}
           </div>
-          ${item.gallery.length > 1 ? `<div class="pf-thumbnails" aria-label="Choose project image">${item.gallery.map((url, i) => `<button type="button" class="pf-thumbnail" data-gallery-thumb="${i}" aria-label="Show image ${i + 1}" aria-current="${i === 0}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`).join('')}</div>` : ''}
+          ${item.gallery.length > 1 ? `<div class="pf-thumbnails" aria-label="Choisir une image du projet">${item.gallery.map((url, i) => `<button type="button" class="pf-thumbnail" data-gallery-thumb="${i}" aria-label="Afficher l’image ${i + 1}" aria-current="${i === 0}"><img src="${esc(url)}" alt="" loading="lazy" decoding="async" /></button>`).join('')}</div>` : ''}
         </div>`,
     });
   }
@@ -768,7 +843,7 @@ function buildPanels(item) {
   if (youtubeUrl || item.videoUrl) {
     panels.push({
       key: 'video',
-      label: 'Video',
+      label: 'Vidéo',
       html: `<iframe data-src="${esc(youtubeUrl || item.videoUrl)}" title="${esc(item.title)}" allowfullscreen></iframe>`,
     });
   }
@@ -849,6 +924,88 @@ function paintHeader(dialog, item) {
 /* Modal                                                                  */
 /* ====================================================================== */
 
+function lockBodyScroll() {
+  if (state.scrollLock) return;
+  const body = document.body;
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  state.scrollLock = {
+    scrollX,
+    scrollY,
+    position: body.style.position,
+    top: body.style.top,
+    left: body.style.left,
+    width: body.style.width,
+    overflow: body.style.overflow,
+  };
+  body.style.position = 'fixed';
+  body.style.top = `-${scrollY}px`;
+  body.style.left = `-${scrollX}px`;
+  body.style.width = '100%';
+  body.style.overflow = 'hidden';
+  state.smoothScroll?.stop();
+}
+
+function unlockBodyScroll() {
+  const lock = state.scrollLock;
+  if (!lock) return;
+  const body = document.body;
+  body.style.position = lock.position;
+  body.style.top = lock.top;
+  body.style.left = lock.left;
+  body.style.width = lock.width;
+  body.style.overflow = lock.overflow;
+  state.scrollLock = null;
+  state.smoothScroll?.start();
+  window.scrollTo(lock.scrollX, lock.scrollY);
+}
+
+function safeFilename(value) {
+  return str(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim() || 'download';
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+async function downloadSelectedFiles(files, projectTitle) {
+  if (files.length === 1) {
+    const response = await fetch(files[0].url);
+    if (!response.ok) throw new Error(`Could not download ${files[0].name} (HTTP ${response.status}).`);
+    triggerDownload(await response.blob(), safeFilename(files[0].name));
+    return;
+  }
+
+  const { default: JSZip } = await import('jszip');
+  const archive = new JSZip();
+  const usedNames = new Set();
+  for (const file of files) {
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error(`Could not download ${file.name} (HTTP ${response.status}).`);
+    const baseName = safeFilename(file.name);
+    let filename = baseName;
+    let suffix = 2;
+    while (usedNames.has(filename.toLowerCase())) {
+      const dot = baseName.lastIndexOf('.');
+      filename = dot > 0 ? `${baseName.slice(0, dot)} (${suffix})${baseName.slice(dot)}` : `${baseName} (${suffix})`;
+      suffix += 1;
+    }
+    usedNames.add(filename.toLowerCase());
+    archive.file(filename, await response.blob());
+  }
+  const blob = await archive.generateAsync({ type: 'blob', compression: 'STORE' });
+  const slug = safeFilename(projectTitle).toLowerCase().replace(/\s+/g, '-').replace(/_+/g, '-');
+  triggerDownload(blob, `${slug || 'apex-meca-project'}-files.zip`);
+}
+
 function closeModal() {
   closeLightbox();
   const modal = document.getElementById('portfolio-modal');
@@ -858,21 +1015,25 @@ function closeModal() {
   modal.classList.remove('flex');
   destroyViewers('modal');
   if (body) body.innerHTML = '';
-  document.body.style.overflow = '';
+  unlockBodyScroll();
   state.lastFocused?.focus?.();
   state.lastFocused = null;
+  state.activeItemId = null;
 }
 
-function openModal(card) {
+function openModal(card, { preserveFocus = false, locale = document.documentElement.lang || 'en' } = {}) {
   const modal = document.getElementById('portfolio-modal');
   const body = document.getElementById('portfolio-modal-body');
   if (!modal || !body) return;
 
+  if (document.getElementById('portfolio-lightbox')?.classList.contains('flex')) closeLightbox();
   ensureStyles();
   destroyViewers('modal');
 
-  const item = readCard(card);
-  state.lastFocused = document.activeElement;
+  const projectTranslations = getLocalizedContent(locale).translations.project;
+  const item = readCard(card, projectTranslations);
+  if (!preserveFocus) state.lastFocused = document.activeElement;
+  state.activeItemId = card.dataset.id || null;
   state.gallery = item.gallery;
   state.index = 0;
 
@@ -886,44 +1047,44 @@ function openModal(card) {
 
   body.className = 'pf-body';
 
-  const panels = buildPanels(item);
+  const panels = buildPanels(item, projectTranslations);
   const stageHtml = panels.length
-    ? `<div class="pf-stage">
+    ? `<div class="pf-stage${item.modelUrl ? ' pf-stage--model' : ''}">
         ${panels.length > 1 ? `<div class="pf-tabs" role="tablist">${panels
           .map((panel, i) => `<button type="button" class="pf-tab" data-tab="${panel.key}" aria-selected="${i === 0}">${esc(panel.label)}</button>`)
           .join('')}</div>` : ''}
         ${panels.map((panel, i) => `<div class="pf-panel" data-panel="${panel.key}"${i === 0 ? '' : ' hidden'}>${panel.html}</div>`).join('')}
       </div>`
-    : `<div class="pf-stage"><div class="pf-content" style="justify-content:center;align-items:center;text-align:center;">No preview available.</div></div>`;
+    : `<div class="pf-stage"><div class="pf-content" style="justify-content:center;align-items:center;text-align:center;">${esc(projectTranslations.noPreview)}</div></div>`;
 
   const documentUrl = inlineDocumentUrl(item.documentUrl);
   const documentLabel = documentUrl ? documentName(documentUrl) : '';
   const documentExtension = documentLabel.includes('.') ? documentLabel.split('.').pop().toUpperCase() : 'FILE';
   const contentHtml = `<aside class="pf-content">
       <section>
-        <h3 class="pf-section-title">Project overview</h3>
-        <p class="pf-text">${esc(item.description || 'No description provided.')}</p>
+        <h3 class="pf-section-title">${esc(projectTranslations.overview)}</h3>
+        <p class="pf-text">${esc(item.description || projectTranslations.noDescription)}</p>
       </section>
-      ${item.metadata.length ? `<section><h3 class="pf-section-title">Specifications</h3><dl class="pf-grid">${item.metadata
+      ${item.metadata.length ? `<section><h3 class="pf-section-title">${esc(projectTranslations.specifications)}</h3><dl class="pf-grid">${item.metadata
         .map(([label, value]) => `<div class="pf-chip"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`)
         .join('')}</dl></section>` : ''}
-      ${item.tags.length ? `<section><h3 class="pf-section-title">Project tags</h3><div class="flex flex-wrap gap-2">${item.tags
+      ${item.tags.length ? `<section><h3 class="pf-section-title">${esc(projectTranslations.tags)}</h3><div class="flex flex-wrap gap-2">${item.tags
         .map((tag) => `<span class="pf-tag">${esc(tag)}</span>`).join('')}</div></section>` : ''}
-      ${documentUrl ? `<section class="pf-document-section">
-        <h3 class="pf-section-title">Project files</h3>
-        <div class="pf-document">
-          <span class="pf-document-icon" aria-hidden="true">${esc(documentExtension.slice(0, 4))}</span>
-          <div class="pf-document-info"><div class="pf-document-name" title="${esc(documentLabel)}">${esc(documentLabel)}</div><div class="pf-document-type">Technical document · ${esc(documentExtension)}${item.allowDownload ? ' · Download available' : ''}</div></div>
-          <div class="pf-document-actions">
-            <a class="pf-document-link" href="${esc(documentUrl)}" target="_blank" rel="noopener noreferrer">Preview document ↗</a>
-            ${item.allowDownload ? `<a class="pf-document-link" href="${esc(item.documentUrl)}" download target="_blank" rel="noopener noreferrer">Download ↓</a>` : ''}
-          </div>
+      ${item.downloadFiles.length ? `<section class="pf-document-section">
+        <h3 class="pf-section-title">${esc(projectTranslations.files)}</h3>
+        ${documentUrl ? `<a class="pf-document-preview" href="${esc(documentUrl)}" target="_blank" rel="noopener noreferrer">${esc(projectTranslations.preview)} ${esc(documentLabel)} ↗</a>` : ''}
+        <button type="button" class="pf-btn" data-download-toggle aria-expanded="false">${esc(projectTranslations.chooseFiles)} (${item.downloadFiles.length})</button>
+        <div class="pf-download-menu" data-download-menu hidden>
+          <label class="pf-download-select-all"><input type="checkbox" data-download-select-all />${esc(projectTranslations.selectAll)}</label>
+          <div class="pf-download-list">${item.downloadFiles.map((file, index) => `<label class="pf-download-option"><input type="checkbox" data-download-file="${index}" /><span>${esc(file.name)}</span></label>`).join('')}</div>
+          <button type="button" class="pf-btn" data-download-selected disabled>${esc(projectTranslations.downloadSelected)}</button>
+          <p class="pf-download-status" data-download-status role="status" aria-live="polite"></p>
         </div>
       </section>` : ''}
-      ${item.allowDownload && item.modelUrl ? `<a class="pf-btn pf-model-download" href="${esc(item.modelUrl)}" download target="_blank" rel="noopener noreferrer">Download 3D model</a>` : ''}
     </aside>`;
 
   body.innerHTML = stageHtml + contentHtml;
+  bindDownloadSelector(body, item, projectTranslations);
 
   const activateTab = (key) => {
     body.querySelectorAll('[data-panel]').forEach((p) => {
@@ -968,17 +1129,64 @@ function openModal(card) {
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
-  document.body.style.overflow = 'hidden';
+  lockBodyScroll();
   document.getElementById('portfolio-modal-close')?.focus?.();
+}
+
+function bindDownloadSelector(body, item, translations) {
+  const toggle = body.querySelector('[data-download-toggle]');
+  const menu = body.querySelector('[data-download-menu]');
+  const selectAll = body.querySelector('[data-download-select-all]');
+  const downloadButton = body.querySelector('[data-download-selected]');
+  const status = body.querySelector('[data-download-status]');
+  const checkboxes = [...body.querySelectorAll('[data-download-file]')];
+  if (!toggle || !menu || !selectAll || !downloadButton || !status) return;
+
+  const updateSelection = () => {
+    const selectedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+    downloadButton.disabled = selectedCount === 0;
+    selectAll.checked = selectedCount === checkboxes.length;
+    selectAll.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
+  };
+  toggle.addEventListener('click', () => {
+    menu.hidden = !menu.hidden;
+    toggle.setAttribute('aria-expanded', String(!menu.hidden));
+    if (!menu.hidden) menu.querySelector('[data-download-select-all]')?.focus();
+  });
+  selectAll.addEventListener('change', () => {
+    checkboxes.forEach((checkbox) => { checkbox.checked = selectAll.checked; });
+    updateSelection();
+  });
+  checkboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
+  downloadButton.addEventListener('click', async () => {
+    const selected = checkboxes
+      .filter((checkbox) => checkbox.checked)
+      .map((checkbox) => item.downloadFiles[Number(checkbox.dataset.downloadFile)])
+      .filter(Boolean);
+    if (!selected.length) return;
+    downloadButton.disabled = true;
+    status.dataset.kind = '';
+    status.textContent = translations.preparingDownload;
+    try {
+      await downloadSelectedFiles(selected, item.title);
+      status.textContent = selected.length === 1 ? translations.downloadStarted : `${selected.length} ${translations.downloadedFiles}`;
+    } catch (error) {
+      status.dataset.kind = 'error';
+      status.textContent = `${translations.downloadFailed} ${error.message}`;
+    } finally {
+      updateSelection();
+    }
+  });
+  updateSelection();
 }
 
 function updateGalleryImage(body) {
   const image = body.querySelector('[data-gallery-image]');
   if (!image || !state.gallery.length) return;
   image.src = state.gallery[state.index];
-  const title = document.getElementById('portfolio-modal-title')?.textContent || 'Project';
-  image.alt = `${title} — image ${state.index + 1} of ${state.gallery.length}`;
-  body.querySelector('[data-open-lightbox]')?.setAttribute('aria-label', `Open image ${state.index + 1} in full screen`);
+  const title = document.getElementById('portfolio-modal-title')?.textContent || 'Projet';
+  image.alt = `${title} — image ${state.index + 1} sur ${state.gallery.length}`;
+  body.querySelector('[data-open-lightbox]')?.setAttribute('aria-label', `Ouvrir l’image ${state.index + 1} en plein écran`);
   const count = body.querySelector('[data-gallery-count]');
   if (count) count.textContent = `${state.index + 1} / ${state.gallery.length}`;
   body.querySelectorAll('[data-gallery-thumb]').forEach((thumb) => {
@@ -997,7 +1205,7 @@ function openLightbox() {
   lightbox.classList.remove('hidden');
   lightbox.classList.add('flex');
   lightbox.setAttribute('aria-hidden', 'false');
-  document.body.style.overflow = 'hidden';
+  lockBodyScroll();
   updateLightboxImage();
   lightbox.querySelector('[data-lightbox-close]')?.focus();
 }
@@ -1013,10 +1221,9 @@ function closeLightbox() {
   image?.classList.remove('is-zoomed');
   image?.removeAttribute('src');
   if (document.getElementById('portfolio-modal')?.classList.contains('flex')) {
-    document.body.style.overflow = 'hidden';
     document.querySelector('[data-open-lightbox]')?.focus();
   } else {
-    document.body.style.overflow = '';
+    unlockBodyScroll();
   }
 }
 
@@ -1024,12 +1231,12 @@ function updateLightboxImage() {
   const image = document.getElementById('portfolio-lightbox-image');
   if (!image || !state.gallery.length) return;
   image.src = state.gallery[state.index];
-  image.alt = `${document.getElementById('portfolio-modal-title')?.textContent || 'Project'} — image ${state.index + 1} of ${state.gallery.length}`;
+  image.alt = `${document.getElementById('portfolio-modal-title')?.textContent || 'Projet'} — image ${state.index + 1} sur ${state.gallery.length}`;
   image.classList.toggle('is-zoomed', state.lightboxZoomed);
   const zoomButton = document.querySelector('[data-lightbox-zoom]');
   if (zoomButton) {
-    zoomButton.textContent = state.lightboxZoomed ? 'Fit' : 'Zoom';
-    zoomButton.setAttribute('aria-label', state.lightboxZoomed ? 'Fit image to screen' : 'Zoom image');
+    zoomButton.textContent = state.lightboxZoomed ? 'Ajuster' : 'Agrandir';
+    zoomButton.setAttribute('aria-label', state.lightboxZoomed ? 'Ajuster l’image à l’écran' : 'Agrandir l’image');
   }
   document.querySelectorAll('[data-lightbox-prev], [data-lightbox-next]').forEach((button) => {
     button.hidden = state.gallery.length < 2;
@@ -1049,12 +1256,13 @@ function navigateGallery(direction) {
 /* Main Init                                                              */
 /* ====================================================================== */
 
-export async function initPortfolio({ getLocale = () => 'en' } = {}) {
+export async function initPortfolio({ getLocale = () => 'en', lenis = null } = {}) {
   const grid = document.getElementById('portfolio-grid');
   const filterBar = document.getElementById('portfolio-filters');
   if (!grid) return;
 
   destroyViewers('modal');
+  state.smoothScroll = lenis;
 
   let items = PLACEHOLDER_ITEMS;
 
@@ -1088,35 +1296,42 @@ export async function initPortfolio({ getLocale = () => 'en' } = {}) {
 
   function render(category) {
     activeCategory = category;
-    const translations = getLocalizedContent(getLocale()).translations;
+    const locale = getLocale();
+    const translations = getLocalizedContent(locale).translations;
     const filtered = category === 'All' ? items : items.filter((i) => i.category === category);
 
     grid.innerHTML = filtered.length
-      ? filtered.map((item) => cardTemplate(item, translations)).join('')
-      : `<p class="col-span-full text-slate-400 text-sm py-12 text-center">No projects found.</p>`;
+      ? filtered.map((item) => cardTemplate(item, translations, locale)).join('')
+      : `<p class="col-span-full text-slate-400 text-sm py-12 text-center">Aucun projet trouvé.</p>`;
 
     renderFilterButtons();
 
     grid.querySelectorAll('img[data-card-image]').forEach((image) => image.addEventListener('error', () => {
       const fallback = document.createElement('div');
       fallback.className = 'portfolio-placeholder w-full h-full text-muted';
-      fallback.innerHTML = '<span class="font-mono text-xs uppercase">Preview</span><span class="text-xs">Preview unavailable</span>';
+      fallback.innerHTML = '<span class="font-mono text-xs uppercase">Aperçu</span><span class="text-xs">Aperçu indisponible</span>';
       image.replaceWith(fallback);
     }, { once: true }));
 
     grid.querySelectorAll('[data-id]').forEach((card) => {
       card.addEventListener('click', (event) => {
         if (event.target.closest('button')) return;
-        openModal(card);
+        openModal(card, { locale });
       });
-      card.querySelector('[data-open-project]')?.addEventListener('click', () => openModal(card));
+      card.querySelector('[data-open-project]')?.addEventListener('click', () => openModal(card, { locale }));
     });
   }
 
   render('All');
   window.addEventListener('apex:locale-change', () => {
+    const modalOpen = document.getElementById('portfolio-modal')?.classList.contains('flex');
+    const activeId = state.activeItemId;
     renderFilterButtons();
     render(activeCategory);
+    if (modalOpen && activeId) {
+      const updatedCard = [...grid.querySelectorAll('[data-id]')].find((card) => card.dataset.id === activeId);
+      if (updatedCard) openModal(updatedCard, { preserveFocus: true, locale: getLocale() });
+    }
   });
 
   const modal = document.getElementById('portfolio-modal');

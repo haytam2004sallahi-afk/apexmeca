@@ -16,8 +16,8 @@ export const SOCIALS = [
 
 export const NAV_LINKS = [
   { label: 'Services', href: '#services' },
-  { label: 'Toolset', href: '#toolset' },
-  { label: 'Experience', href: '#experience' },
+  { label: 'Logiciels', href: '#toolset' },
+  { label: 'Expérience', href: '#experience' },
   { label: 'Portfolio', href: '#portfolio' },
   { label: 'Contact', href: '#contact' },
 ];
@@ -127,10 +127,11 @@ export const TRANSLATIONS = {
     status: { active: 'Active', soon: 'Coming soon' },
     contact: { name: 'Name', email: 'Email', details: 'Project details', send: 'Send message', sending: 'Sending...', close: 'Close', required: 'Please fill in every field.', error: 'Something went wrong sending your message - please email me directly instead.', success: "Message sent. I'll get back to you shortly." },
     portfolio: { all: 'All', models: '3D Models', surfacing: 'Surfacing', sheetMetal: 'Sheet Metal', videos: 'Videos', documents: 'Documents', empty: 'No items in this category yet.' },
+    project: { overview: 'Project overview', specifications: 'Specifications', tags: 'Project tags', files: 'Project files', preview: 'Preview', chooseFiles: 'Choose files to download', selectAll: 'Select all files', downloadSelected: 'Download selected', preparingDownload: 'Preparing download…', downloadStarted: 'Download started.', downloadedFiles: 'files downloaded as a ZIP archive.', downloadFailed: 'Download failed. Check that the file URL allows cross-origin downloads.', noDescription: 'No description provided.', material: 'Material', software: 'Software', manufacturing: 'Manufacturing', fileType: 'File type', viewProject: 'View project', view3d: 'View 3D model', noPreview: 'No preview available.' },
   },
   fr: {
     nav: { services: 'Services', toolset: 'Outils', experience: 'Expérience', portfolio: 'Portfolio', contact: 'Contact', project: 'Démarrer un projet', admin: 'Admin' },
-    controls: { language: 'EN', languageLabel: 'Passer à l’anglais', themeLight: 'Mode clair', themeDark: 'Mode sombre', menu: 'Ouvrir le menu' },
+    controls: { themeLight: 'Mode clair', themeDark: 'Mode sombre', menu: 'Ouvrir le menu' },
     hero: {
       eyebrow: 'Haytam Sallahi — Studio de conception mécanique',
       title: 'Conception mécanique avancée & ingénierie 3D',
@@ -154,6 +155,7 @@ export const TRANSLATIONS = {
     status: { active: 'Actif', soon: 'Bientôt disponible' },
     contact: { name: 'Nom', email: 'E-mail', details: 'Détails du projet', send: 'Envoyer le message', sending: 'Envoi...', close: 'Fermer', required: 'Veuillez remplir tous les champs.', error: "Une erreur s'est produite. Contactez-moi directement par e-mail.", success: 'Message envoyé. Je vous répondrai rapidement.' },
     portfolio: { all: 'Tous', models: 'Modèles 3D', surfacing: 'Surfaces', sheetMetal: 'Tôlerie', videos: 'Vidéos', documents: 'Documents', empty: 'Aucun élément dans cette catégorie pour le moment.' },
+    project: { overview: 'Présentation du projet', specifications: 'Spécifications', tags: 'Étiquettes du projet', files: 'Fichiers du projet', preview: 'Aperçu', chooseFiles: 'Choisir les fichiers à télécharger', selectAll: 'Sélectionner tous les fichiers', downloadSelected: 'Télécharger la sélection', preparingDownload: 'Préparation du téléchargement…', downloadStarted: 'Téléchargement lancé.', downloadedFiles: 'fichiers téléchargés dans une archive ZIP.', downloadFailed: 'Échec du téléchargement. Vérifiez que l’URL autorise les requêtes inter-origines.', noDescription: 'Aucune description fournie.', material: 'Matériau', software: 'Logiciel', manufacturing: 'Fabrication', fileType: 'Type de fichier', viewProject: 'Voir le projet', view3d: 'Voir le modèle 3D', noPreview: 'Aucun aperçu disponible.' },
   },
 };
 
@@ -167,11 +169,10 @@ const LOCALIZED_SERVICES = {
   ],
 };
 
-export function getLocalizedContent(locale = 'en') {
-  const language = locale === 'fr' ? 'fr' : 'en';
-  const translations = TRANSLATIONS[language];
-  const experience = language === 'fr'
-    ? EXPERIENCE.map((item, index) => ({
+export function getLocalizedContent() {
+  const language = 'fr';
+  const translations = TRANSLATIONS.fr;
+  const experience = EXPERIENCE.map((item, index) => ({
         ...item,
         year: [
           '2025 — Présent',
@@ -187,7 +188,6 @@ export function getLocalizedContent(locale = 'en') {
           { title: 'Diplôme de TS en Génie Mécanique | ISTA Yacoub El Mansour, Rabat', description: 'Note: 16,46/20.' },
           { title: 'Baccalauréat en Sciences Physiques | Lycée Mers El Kheir, Temara', description: '' },
         ][index],
-      }))
-    : EXPERIENCE;
+      }));
   return { translations, services: LOCALIZED_SERVICES[language], software: SOFTWARE, experience };
 }

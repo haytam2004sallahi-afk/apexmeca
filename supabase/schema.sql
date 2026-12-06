@@ -22,6 +22,8 @@ create table if not exists public.portfolio (
   media_type text not null default 'image',
   description text,
   image_urls jsonb not null default '[]'::jsonb,
+  attachments jsonb not null default '[]'::jsonb,
+  translations jsonb not null default '{}'::jsonb,
   tags text[] not null default '{}',
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
@@ -42,6 +44,8 @@ alter table public.portfolio add column if not exists file_type text;
 alter table public.portfolio add column if not exists allow_download boolean not null default false;
 alter table public.portfolio add column if not exists media_type text not null default 'image';
 alter table public.portfolio add column if not exists image_urls jsonb not null default '[]'::jsonb;
+alter table public.portfolio add column if not exists attachments jsonb not null default '[]'::jsonb;
+alter table public.portfolio add column if not exists translations jsonb not null default '{}'::jsonb;
 alter table public.portfolio add column if not exists tags text[] not null default '{}';
 alter table public.portfolio add column if not exists sort_order integer not null default 0;
 update public.portfolio
@@ -71,11 +75,13 @@ create table if not exists public.services (
   title text not null,
   description text,
   tags text[] not null default '{}',
+  translations jsonb not null default '{}'::jsonb,
   status text not null default 'active',
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
 alter table public.services enable row level security;
+alter table public.services add column if not exists translations jsonb not null default '{}'::jsonb;
 create index if not exists services_sort_order_idx on public.services (sort_order, created_at);
 
 -- ---------- software ----------
@@ -85,9 +91,11 @@ create table if not exists public.software (
   logo_url text,
   status text not null default 'active',
   sort_order integer not null default 0,
+  translations jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 alter table public.software enable row level security;
+alter table public.software add column if not exists translations jsonb not null default '{}'::jsonb;
 create index if not exists software_sort_order_idx on public.software (sort_order, created_at);
 
 -- ---------- social links ----------
@@ -98,9 +106,11 @@ create table if not exists public.social_links (
   url text,
   subtext text,
   sort_order integer not null default 0,
+  translations jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 alter table public.social_links enable row level security;
+alter table public.social_links add column if not exists translations jsonb not null default '{}'::jsonb;
 create index if not exists social_links_sort_order_idx on public.social_links (sort_order, created_at);
 
 -- ---------- experience and skills ----------
@@ -111,8 +121,11 @@ create table if not exists public.experience (
   type text not null default 'experience',
   description text,
   sort_order integer not null default 0,
+  translations jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+alter table public.experience add column if not exists sort_order integer not null default 0;
+alter table public.experience add column if not exists translations jsonb not null default '{}'::jsonb;
 alter table public.experience enable row level security;
 create index if not exists experience_sort_order_idx on public.experience (sort_order desc, year desc);
 
@@ -121,8 +134,10 @@ create table if not exists public.skills (
   name text not null,
   category text not null,
   logo_url text,
+  translations jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+alter table public.skills add column if not exists translations jsonb not null default '{}'::jsonb;
 alter table public.skills enable row level security;
 create index if not exists skills_name_idx on public.skills (name);
 
@@ -136,9 +151,11 @@ create table if not exists public.blog_posts (
   excerpt text,
   cover_image text,
   content text not null default '',
+  translations jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.blog_posts add column if not exists translations jsonb not null default '{}'::jsonb;
 alter table public.blog_posts enable row level security;
 create index if not exists blog_posts_published_at_idx on public.blog_posts (published_at desc);
 
@@ -149,6 +166,14 @@ create policy "Public can read blog posts"
 drop policy if exists "Authenticated users can write blog posts" on public.blog_posts;
 create policy "Authenticated users can write blog posts"
   on public.blog_posts for all to authenticated using (true) with check (true);
+
+-- ---------- site settings ----------
+create table if not exists public.site_settings (
+  key text primary key,
+  value text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table public.site_settings enable row level security;
 
 -- ---------- contact messages ----------
 create table if not exists public.contact_messages (
@@ -198,6 +223,10 @@ drop policy if exists "Public can read skills" on public.skills;
 create policy "Public can read skills"
   on public.skills for select using (true);
 
+drop policy if exists "Public can read site settings" on public.site_settings;
+create policy "Public can read site settings"
+  on public.site_settings for select using (true);
+
 -- ---------- authenticated CMS write policies ----------
 drop policy if exists "Authenticated users can insert portfolio items" on public.portfolio;
 create policy "Authenticated users can insert portfolio items"
@@ -230,6 +259,10 @@ create policy "Authenticated users can write experience"
 drop policy if exists "Authenticated users can write skills" on public.skills;
 create policy "Authenticated users can write skills"
   on public.skills for all to authenticated using (true) with check (true);
+
+drop policy if exists "Authenticated users can write site settings" on public.site_settings;
+create policy "Authenticated users can write site settings"
+  on public.site_settings for all to authenticated using (true) with check (true);
 
 -- ---------- contact and analytics policies ----------
 drop policy if exists "Anyone can submit a contact message" on public.contact_messages;
@@ -312,5 +345,40 @@ from (values
   ('2022 - 2023', 'Baccalauréat en Sciences Physiques | Lycée Mers El Kheir, Temara', 'education', null, 10)
 ) as defaults(year, title, type, description, sort_order)
 where not exists (select 1 from public.experience);
+
+update public.services as service
+set translations = coalesce(service.translations, '{}'::jsonb) || jsonb_build_object(
+  'fr',
+  coalesce(service.translations->'fr', '{}'::jsonb) || jsonb_build_object(
+    'title', coalesce(nullif(service.translations #>> '{fr,title}', ''), defaults.title),
+    'description', coalesce(nullif(service.translations #>> '{fr,description}', ''), defaults.description),
+    'tags', coalesce(nullif(service.translations #> '{fr,tags}', 'null'::jsonb), defaults.tags)
+  )
+)
+from (values
+  ('CAD', 'Modélisation CAO mécanique', 'Modélisation 3D de précision, surfaces complexes et conception de tôlerie sur SolidWorks.', '["Modélisation 3D","Surfaces","Tôlerie"]'::jsonb),
+  ('CAM', 'Programmation FAO', 'Génération de parcours d’outils et stratégies d’usinage pour la production CNC, avec Mastercam et ESPRIT.', '["Mastercam","ESPRIT","Parcours d’outils"]'::jsonb),
+  ('FEA', 'Analyse par éléments finis', 'Simulation structurelle pour valider la résistance, la rigidité et la durée de vie en fatigue des pièces.', '["Contraintes statiques","Fatigue","Optimisation"]'::jsonb),
+  ('CFD', 'Mécanique des fluides numérique', 'Simulation des écoulements et des transferts thermiques pour les pièces et assemblages.', '["Écoulements","Thermique","Aérodynamique"]'::jsonb)
+) as defaults(code, title, description, tags)
+where service.code = defaults.code;
+
+update public.experience as entry
+set translations = coalesce(entry.translations, '{}'::jsonb) || jsonb_build_object(
+  'fr',
+  coalesce(entry.translations->'fr', '{}'::jsonb) || jsonb_strip_nulls(jsonb_build_object(
+    'year', coalesce(nullif(entry.translations #>> '{fr,year}', ''), defaults.year),
+    'title', coalesce(nullif(entry.translations #>> '{fr,title}', ''), defaults.title),
+    'description', coalesce(nullif(entry.translations #>> '{fr,description}', ''), defaults.description)
+  ))
+)
+from (values
+  ('2025 - Present', 'Régleur Machine CNC | AHG ATELIERS DE LA HAUTE GARONNE', '2025 - Aujourd’hui', 'Régleur de machines CNC | AHG ATELIERS DE LA HAUTE GARONNE', 'Préparation des machines CNC, montage des outils, réglage des origines, lecture de plans techniques et contrôle qualité.'),
+  ('March 2025', 'Opérateur Machine CNC | USINAGE SKHIRAT', 'Mars 2025', 'Opérateur machine CNC | USINAGE SKHIRAT', 'Chargement et déchargement des centres d’usinage CNC et suivi de la production en série.'),
+  ('June 2024', 'Opérateur en Usinage Conventionnel | AT Metal Temara', 'Juin 2024', 'Opérateur en usinage conventionnel | AT Metal Temara', 'Usinage conventionnel de pièces unitaires, opérations manuelles et contrôle dimensionnel.'),
+  ('2023 - 2025', 'Diplôme de TS en Génie Mécanique | ISTA Yacoub El Mansour, Rabat', '2023 - 2025', 'Diplôme de technicien spécialisé en génie mécanique | ISTA Yacoub El Mansour, Rabat', 'Note : 16,46/20.'),
+  ('2022 - 2023', 'Baccalauréat en Sciences Physiques | Lycée Mers El Kheir, Temara', '2022 - 2023', 'Baccalauréat en sciences physiques | Lycée Mers El Kheir, Temara', null)
+) as defaults(year, title, fr_year, fr_title, fr_description)
+where entry.year = defaults.year and entry.title = defaults.title;
 
 -- Create the admin user manually in Supabase Authentication. Do not enable public sign-ups.

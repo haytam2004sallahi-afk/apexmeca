@@ -103,7 +103,6 @@ body {
   #hero-section > .max-w-7xl { padding-left: 0; padding-right: 0; gap: 2rem; }
   #hero-heading { font-size: clamp(2rem, 10vw, 2.75rem); overflow-wrap: anywhere; }
   #hero-canvas-wrap { width: 100%; min-width: 0; height: min(84vw, 360px); }
-  #hero-canvas-wrap > div { max-width: 100%; }
 }
 
 h1, h2, h3, h4 {
@@ -251,7 +250,7 @@ h1, h2, h3, h4 {
 .model-preview,
 .model-modal-preview {
   min-height: 100%;
-  background: radial-gradient(circle at 50% 40%, rgb(var(--color-accent) / 0.12), transparent 65%);
+  background: transparent;
 }
 
 .model-preview canvas,
@@ -449,37 +448,65 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2rem;
+  gap: 1rem;
   padding: 1.25rem clamp(1.5rem, 5vw, 2.5rem);
   border-bottom: 1px solid rgb(var(--color-line));
 }
 
-.blog-nav {
-  display: flex;
+.blog-header__home {
+  display: inline-flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: clamp(1rem, 3vw, 2rem);
-  color: rgb(var(--color-muted));
+  border: 1px solid rgb(var(--color-line));
+  border-radius: 999px;
+  padding: 0.6rem 1rem;
+  color: rgb(var(--color-ink));
   font: 0.75rem 'JetBrains Mono', monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
+  transition: border-color 0.2s ease, color 0.2s ease;
 }
 
-.blog-nav a {
-  transition: color 0.2s ease;
-}
-
-.blog-nav a:hover,
-.blog-nav a[aria-current='page'] {
+.blog-header__home:hover,
+.blog-header__button:hover {
+  border-color: rgb(var(--color-accent-bright));
   color: rgb(var(--color-accent-bright));
 }
 
+.blog-header__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.blog-header__button {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--color-line));
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(var(--color-ink));
+  cursor: pointer;
+  font: 0.75rem 'JetBrains Mono', monospace;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.blog-header__home:focus-visible,
+.blog-header__button:focus-visible {
+  outline: 2px solid rgb(var(--color-accent-bright));
+  outline-offset: 3px;
+}
+
 .blog-shell {
-  max-width: 1120px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 9rem 1.5rem 5rem;
+  padding: clamp(4.5rem, 9vw, 7.5rem) 1.5rem 5rem;
 }
 
 .blog-kicker {
+  text-align: center;
   color: rgb(var(--color-accent-bright));
   font: 0.7rem 'JetBrains Mono', monospace;
   letter-spacing: 0.16em;
@@ -487,25 +514,28 @@ select:focus-visible {
 }
 
 .blog-title {
-  max-width: 760px;
-  margin: 1rem 0;
-  font-size: clamp(2.5rem, 7vw, 5.5rem);
-  line-height: 0.98;
+  max-width: 18ch;
+  margin: 1.25rem auto 1rem;
+  text-align: center;
+  font-size: clamp(2.35rem, 5.4vw, 4.35rem);
+  line-height: 1.06;
   letter-spacing: -0.04em;
 }
 
 .blog-intro {
-  max-width: 620px;
+  max-width: 660px;
+  margin: 0 auto;
+  text-align: center;
   color: rgb(var(--color-muted));
-  font-size: 1.05rem;
-  line-height: 1.7;
+  font-size: clamp(0.98rem, 1.4vw, 1.1rem);
+  line-height: 1.75;
 }
 
 .blog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   gap: 1.25rem;
-  margin-top: 4rem;
+  margin-top: clamp(2.5rem, 5vw, 3.75rem);
 }
 
 .blog-card {
@@ -643,16 +673,37 @@ select:focus-visible {
 .blog-back:hover { color: rgb(var(--color-accent-bright)); }
 
 @media (max-width: 700px) {
-  .blog-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 1rem;
+  .blog-shell {
+    padding: 4rem 1rem 3.5rem;
   }
 
-  .blog-nav {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.75rem;
+  .blog-title {
+    max-width: 15ch;
+    font-size: clamp(2.2rem, 9.5vw, 3.2rem);
+    line-height: 1.08;
+  }
+
+  .blog-intro {
+    max-width: 38rem;
+    font-size: 0.98rem;
+  }
+
+  .blog-header {
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .blog-header__home {
+    padding-inline: 0.75rem;
     font-size: 0.65rem;
+  }
+
+  .blog-header__controls {
+    gap: 0.4rem;
+  }
+
+  .blog-header__button {
+    width: 2.6rem;
+    height: 2.6rem;
   }
 }

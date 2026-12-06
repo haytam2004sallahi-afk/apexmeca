@@ -1,8 +1,7 @@
-export function initNav({ onLocaleChange, onThemeChange, getLocale, getTheme } = {}) {
+export function initNav({ onThemeChange, getTheme } = {}) {
   const toggle = document.getElementById('nav-toggle');
   const menu = document.getElementById('nav-menu-mobile');
   const header = document.getElementById('site-header');
-  const languageToggle = document.getElementById('language-toggle');
   const themeToggle = document.getElementById('theme-toggle');
 
   toggle?.addEventListener('click', () => {
@@ -19,10 +18,6 @@ export function initNav({ onLocaleChange, onThemeChange, getLocale, getTheme } =
         toggle?.setAttribute('aria-expanded', 'false');
       }
     });
-  });
-
-  languageToggle?.addEventListener('click', () => {
-    onLocaleChange?.(getLocale?.() === 'fr' ? 'en' : 'fr');
   });
 
   themeToggle?.addEventListener('click', () => {

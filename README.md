@@ -26,6 +26,36 @@ Open the printed local URL for the public site, and `/admin.html` for the dashbo
    public sign-ups disabled — this project has exactly one admin account.
 4. Copy **Project Settings > API > Project URL** and **anon public key**
    into `.env`.
+5. Apply the Supabase migrations in order in the SQL Editor. If the first
+   migration was already applied, run only the second:
+   - `supabase/migrations/20261129_localized_content_and_attachments.sql`
+   - `supabase/migrations/20261129_site_visuals_and_seed_translations.sql`
+   The second migration adds the homepage model setting and fills French
+   translations for the built-in service and experience/education entries
+   without overwriting translations already saved by the Admin.
+
+The admin supports English and French content for projects,
+experience/education, services, blog posts, software, skills, and social-link
+labels. Empty translations fall back to the default text. On save, missing
+locales are translated with DeepL and cached in each record's `translations`
+JSONB field; the Admin dashboard also has a one-time action to translate
+existing records. Admin-entered text is sent to DeepL when a translation is
+missing. Set `DEEPL_AUTH_KEY` in `.env` for local development and as a server
+environment variable in deployment; it must not use the `VITE_` prefix. The
+translation endpoint also needs `SUPABASE_URL` and `SUPABASE_ANON_KEY` at
+runtime (the Vite development server maps the existing `VITE_*` settings to
+these server-only values). Optionally set `DEEPL_API_URL` to override the
+endpoint. Missing configuration or translation errors are shown in the Admin
+form and do not silently save untranslated content.
+Vercel deploys `api/translate.js` as a function automatically. Netlify uses
+`netlify/functions/translate.mjs`; configure `DEEPL_AUTH_KEY`,
+`SUPABASE_URL`, and `SUPABASE_ANON_KEY` in its function environment.
+
+The homepage's active floating model can be selected in **Admin → Site visuals** from a project
+GLB/GLTF file, a standalone GLB upload, or a hosted GLB/GLTF URL.
+Additional project files are saved in the public
+`portfolio` storage bucket; selected files download individually or together
+as a ZIP. External file URLs must permit browser CORS requests for downloading.
 
 ## 3. Build & deploy
 
@@ -37,8 +67,10 @@ npm run preview # sanity-check the production build locally
 Deploy to Vercel to use the dynamic `/sitemap.xml` endpoint. Set
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the Vite build, and
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` for the sitemap function's runtime
-(the function also accepts the `VITE_*` values). These should be the Supabase
-project URL and anon/public key, never the service-role key.
+(the function also accepts the `VITE_*` values). Set `DEEPL_AUTH_KEY` as a
+server environment variable for `/api/translate` as well. These Supabase
+values should be the project URL and anon/public key, never the service-role
+key.
 
 The Vercel function at `api/sitemap.js` fetches public blog posts on each
 request, so new posts appear without rebuilding or changing the static site.
